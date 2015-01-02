@@ -1,0 +1,1 @@
+Copyright (C)  2010 - 2014  淘宝内核组 under GNU Free Documentation License Version 1.3
