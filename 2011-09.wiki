@@ -1,0 +1,103 @@
+=Redhat=
+== RHEL5  ==
+
+2.6.18-274 -&gt; 2.6.18-274.3.1（这个更新实际上是8月27日，上期遗漏掉了，抱歉） 
+
+*[xen] fix off-by-one shift in x86_64 __addr_ok (Laszlo Ersek) [728043 719850] {CVE-2011-2901} 
+*Fix up some fallout from RHEL5.7 kernel package structure changes 
+*[net] sctp: fix memory reclaim and panic in sctp_sock_rfree (Thomas Graf) [714869 714867] 
+*[x86_64] Revert ACPI APIC mode test (Prarit Bhargava) [728163 721361] 
+*[net] sctp: reset packet information after packet transmit (Thomas Graf) [727592 725573] 
+*[fs] block: initialise bd_super in bdget (Lachlan McIlroy) [726628 707425] 
+*[fs] nfs: Remove bogus call to nfs4_drop_state_owner (Jeff Layton) [726625 724923] 
+*[net] be2net: clear interrupt bit in be_probe (Ivan Vecera) [723552 713703] 
+*[net] be2net: remove certain cmd failure logging (Ivan Vecera) [726619 716821] 
+*[wireless] nl80211: check for valid SSID size in scan operation (Stanislaw Gruszka) [718154 718155] {CVE-2011-2517} 
+*[fs] xfs: handle NULL mount struct in error reports (Eric Sandeen) [727835 720551] 
+*<span style="color: rgb(0, 0, 255);">[fs] proc: restrict access to /proc/PID/io (Oleg Nesterov) [716827 716828] {CVE-2011-2495}</span>
+*[fs] lockd: don't use file's credentials on RPCSEC_GSS mounts (Max Matveev) [722855 701574] 
+*[fs] xfs: add a missing mutex_unlock to a dio error path (Jeff Moyer) [727590 718232] 
+*<span style="color: rgb(0, 0, 255);">[net] sunrpc: Don't hang forever on NLM unlock requests (Jeff Layton) [709546 709547] {CVE-2011-2491}</span>
+*[xen] x86_emulate: Fix SAHF emulation (Igor Mammedov) [718883 718884] 
+*[xen] Fix x86_emulate handling of imul with immediate operands (Igor Mammedov) [712885 700565] 
+*<span style="color: rgb(0, 0, 255);">[fs] Fix wrongly vfree'ing a kmalloc'ed area (Larry Woodman) [721300 719495]</span>
+*[fs] dlm: bump default hash table and maximum allocatable sizes (Bryn M. Reeves) [719930 715603] 
+*[net] tipc: Overhaul of socket locking logic (Max Matveev) [719746 704192]
+
+== RHEL6 ==
+
+2.6.32-131.12.1 -&gt; 2.6.32-131.17.1 
+
+*Revert: [net] ipv6: make fragment identifications less predictable (Jiri Pirko) [723432 723433] {CVE-2011-2699} 
+*[net] br_multicast: Ensure to initialize BR_INPUT_SKB_CB(skb)-&gt;mrouters_only. (Frantisek Hrbata) [739477 738110] 
+*[scsi] megaraid_sas: Convert 6, 10, 12 byte CDB's for FastPath IO (Tomas Henzl) [710047 705835] 
+*[x86] perf, x86: Fix Intel fixed counters base initialization (Don Zickus) [719229 736284] {CVE-2011-2521} 
+*[net] ipv6: make fragment identifications less predictable (Jiri Pirko) [723432 723433] {CVE-2011-2699} 
+*[fs] Ecryptfs: Add mount option to check uid of device being mounted = expect uid (Eric Sandeen) [731175 731176] {CVE-2011-1833} 
+*[char] tpm: Fix uninitialized usage of data buffer (Stanislaw Gruszka) [684674 684675] {CVE-2011-1160} 
+*<span style="color: rgb(0, 0, 255);">[kernel] perf: Fix software event overflow (Frantisek Hrbata) [730707 730708] {CVE-2011-2918}</span>
+*[serial] 8250_pci: ifdef for powerpc, to only add functionality to this arch (Steve Best) [732382 696695] 
+*[serial] 8250: Fix capabilities when changing the port type (Steve Best) [732382 696695] 
+*[serial] 8250_pci Add EEH support to the 8250 driver for IBM/Digi PCIe 2-port Adapter (Steve Best) [732382 696695] 
+*[serial] 8250_pci: Add support for the Digi/IBM PCIe 2-port Adapter (Steve Best) [732382 696695] 
+*[ppc] pseries/iommu: Add additional checks when changing iommu mask (Steve Best) [736065 704401] 
+*[ppc] pseries/iommu: Use correct return type in dupe_ddw_if_already_created (Steve Best) [736065 704401] 
+*[ppc] iommu: Restore iommu table pointer when restoring iommu ops (Steve Best) [736065 704401] 
+*[ppc] Fix kexec with dynamic dma windows (Steve Best) [736065 704401] 
+*[net] af_packet: prevent information leak (Jiri Pirko) [728032 728033] {CVE-2011-2898} 
+*[net] gro: Only reset frag0 when skb can be pulled (Jiri Pirko) [726555 726556] {CVE-2011-2723} 
+*[fs] FS-Cache: Only call mark_tech_preview() when caching is actually begun (David Howells) [713463 696396] 
+*[fs] Fix mark_tech_preview() to not disable lock debugging (David Howells) [713463 696396] 
+*[fs] ext4: Rewrite ext4_page_mkwrite() to use generic helpers (Eric Sandeen) [723551 692167] 
+*[fs] vfs: Block mmapped writes while the fs is frozen (Eric Sandeen) [723551 692167] 
+*[fs] vfs: Create __block_page_mkwrite() helper passing error values back (Eric Sandeen) [723551 692167] 
+*<span style="color: rgb(0, 0, 255);"> [mm] avoid wrapping vm_pgoff in mremap() and stack expansion (Jerome Marchand) [716540 716541] {CVE-2011-2496}</span>
+*[pci] MSI: Restore read_msi_msg_desc(); add get_cached_msi_msg_desc() (Don Zickus) [728522 696511] 
+*[pci] MSI: Remove unsafe and unnecessary hardware access (Don Zickus) [728522 696511] 
+*[net] sock: do not change prot-&gt;obj_size (Jiri Pirko) [726626 725711] 
+*[virt] x86: report valid microcode update ID (Marcelo Tosatti) [727838 694747] 
+*[agp] fix arbitrary kernel memory writes (Jerome Marchand) [699307 699308] {CVE-2011-2022 CVE-2011-1745} 
+*[agp] fix OOM and buffer overflow (Jerome Marchand) [699305 699306] {CVE-2011-1746} 
+*<span style="color: rgb(0, 0, 255);">[kernel] taskstats: don't allow duplicate entries in listener mode (Jerome Marchand) [715447 715448] {CVE-2011-2484}</span>
+*[netdrv] bnx2x: remove a log-spamming message (Michal Schmidt) [732379 712000] 
+*[scsi] ibmvscsi: Improve CRQ reset reliability (Steve Best) [727618 700165]
+
+=Upstream=
+3.1的内核发出了rc9版本，3.1估计也就是一两周之内的事情了。下面是关于3.1内核的功能kernel log新闻，心急的同学可以先睹为快：
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-1-Networking-1323463.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-2-Storage-and-filesystems-1338160.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-3-Architecture-infrastructure-virtualisation-1345178.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-4-Drivers-1346605.html
+另外、kernel.org终于部分恢复服务了，真是不容易。Linus和net-next的git repo也可以工作了。
+
+= 文章摘要 =
+==Ensuring data reaches disk==
+  http://lwn.net/Articles/457667/
+
+文章首先总结了磁盘I/O中涉及到的三种缓存和两种常见的I/O模式，这些都是老生常谈。但之后的文字有点意思，例如“为什么使用O_DIRECT打开的文件也需要fsync()同步数据”（关于O_DIRECT的语义，可以参考[http://lwn.net/Articles/348739/]，谢谢伯瑜，一句话总结：O_DIRECT对于数据安全性没有任何承诺，仅仅是跳过了page cache而已，还有buffer cache, device cache等环节影响数据的安全性。所以，正确方法之一是使用O_DIRECT|O_SYNC。），“fflush()与fsync()的区别”，尤其是在同步新创建的文件时也需要对其所在目录同步。
+关于写操作的建议也非常实用，为了达到可靠写入和“原子”操作目的，建议文件的写入过程是：
+# create a new temp file (on the same file system!)
+# write data to the temp file
+# fsync() the temp file
+# rename the temp file to the appropriate name
+# fsync() the containing directory
+特别留意临时文件与最终文件要在相同的文件系统上哦。
+此外，检查Ｉ／Ｏ错误时需要在fsync()或者close()之后，因为write()一般只是操作了page cache，底层错误可能会延迟出现。最后，文章的评论也有一些亮点：比如有人指出第一次或者第二次的fsync()可能导致"I/O风暴“，这个行为是依赖于文件系统的，因为有些文件系统的同步操作没有那么细的粒度。
+==LPC: Making the net go faster==
+  http://lwn.net/Articles/458610/
+绝大多数Google的服务都在互联网上提供，因而Google当然希望网络可以为他们工作的更好，Google在LPC2011上公开三个这方面的工作：
+#Proportional rate reduction。Google观察到，当发生丢包时一个会话的完成时间慢了7-10倍，部分原因在于TCP当发生丢包看作是拥塞指示，从而减半其拥塞窗口（snd_cwnd），这导致发送方必须等待一半已经发送出去的数据的确认到达之后才能继续发送新数据，这意味着发送方有一段发送时间停顿，这个行为符合RFC3517。Linux并没有完全遵守RFC3517，它使用了一种称为rate-halving的方案，这个方案不立即减少拥塞窗口，而是在之后每到达一个确认，再从拥塞窗口减少一个MSS。虽然有所改进，但这个方案也有不足之处：它没有提供及时增长拥塞窗口的方法。现在问题清晰多了：在TCP丢包时，我们减少拥塞窗口太“狠”了，Proportional rate reduction的工作方式是在发生丢包，先估算一下两个参数：仍然在网络中传输中的数据量(in_flght)、使用目前在用的拥塞控制算法计算目标拥塞窗口值(target)。如果in_flight < target，进入慢启动算法，慢启动其实不慢，它可以以指数速率增长拥塞窗口；反之，使用类似于rate-halving的方法，拥塞窗口的减少量取决于target，而不是直接减半。当遇到突发丢包时，会根据in_flight进行调整，从而使恢复更为平滑。这么做的好处呢，平均延迟降低了3%-10%，恢复超时减少了5%。这个方法已经广泛部署于Google服务器上，并可能会在3.2版本的内核中合并。详见：https://tools.ietf.org/html/draft-mathis-tcpm-proportional-rate-reduction-01
+#TCP fast open。在TCP建立连接的三路握手报文中就携带数据，从而减少简单的HTTP GET事务的完成延迟。事实上，原来的RFC也没有禁止这么做，但为了避免可能的拒绝服务攻击，一般的协议栈不会在SYN报文直接携带数据。Fast open引入了些额外的机制：在SYN+SYN/ACK中使用一个额外的TCP选项，先确认通信双方的安全性，再把数据附加到最后的ACK报文上。当然，Fast open不是默认就打开的功能，需要client/server的程序员显式要求。试验表明，这个机制可以降低页面加载时间4%-40%。
+#User-space network queues (unetq)。这个概念不太新鲜了：尽早将数据交付给用户空间，不多说了，实际上FreeBSD社区上最近也有类似的动作，那个作者还计划把他的工作移植到Linux上。
+
+==LPC: Control groups==
+  http://lwn.net/Articles/459585/
+这砣文章对LPC上关于cgroup的讨论摘要，内容包括cgroup的功能，以及（主要是Google）如何使用它。但其中的新内容不多，几个比较有趣的地方是：Google使用cgroup的目标当然也是resource overcommit，在实践上他们将应用分为两类tier-1和tier-2，然后有一个特殊的守护进程，每隔100ms检查tier-1应用是否有负载尖峰（load pike）出现，如果发现尖峰就试图杀死tier-2应用以腾出必要的空闲资源。之前，Google使用fake NUMA控制内存的占用，但因为cgroup的嵌套功能日趋完善，他们在逐步迁移到cgroup上。使用cgroup的主要问题是难于处理共享内存和cgroup本身的性能负担。
+
+=其它=
+*FreeBSD 9.0 beta2发布。
+  http://www.h-online.com/open/news/item/FreeBSD-9-0-gets-a-second-beta-1339116.html
+*OpenIndiana终于替换掉了Solaris的内核，用上了Illumos，这是个兼容Solaris11的发行版，还有个使用GNU工具的发行版叫Nexenta OS，有兴趣的同学可以试试：
+  http://www.h-online.com/open/news/item/OpenIndiana-s-fork-of-OpenSolaris-sees-new-Illumos-based-release-1345362.html
+*Redhat收购分布式文件系统厂商Gluster
+  http://www.h-online.com/open/news/item/Red-Hat-acquires-cluster-filesystem-vendor-Gluster-1354302.html

@@ -1,0 +1,237 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.24.1.el5.src.rpm
+*无变化 
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.24.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.19.1.el6.src.rpm
+*无更新
+===变更===
+====[[kernel-2.6.32-279.19.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.8-rc5
+==主要材料来源==
+*Kernelnewbies.org
+#http://kernelnewbies.org/Linux_3.8
+*LWN
+#https://lwn.net/Articles/528893/
+#https://lwn.net/Articles/529313/
+*H-online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-8-Part-1-Filesystems-and-storage-1788524.html
+
+=文章摘要=
+==Improving ticket spinlocks==
+*https://lwn.net/Articles/531254/
+
+　　无论是kernel还是userspace，spinlock都是很常用的同步机制。之所以有这个名字，是因为如果CPU无法立即持有锁就会“自旋(spin)”忙等下去直到获到锁为止，而Ticket spinlock是一种变体，这种spin lock为每个竞争者分配一张ticket，从而可以保证它们按到达顺序获到锁（即，更公平喽）。我们知道获取（不是等待）spin lock的过程其实是在做TestAndSet之类包括修改的操作。如果没有竞争，世界是和平的；但如果有多个CPU竞争同一把锁，spin lock数据结构本身所在的cache line就会因为互斥访问而在CPU之间反复地同步。更悲剧的是——那些没有参与锁竞争的CPU也可能受到牵连，从而拉低了系统的整体性能，有多坏呢，RvR测试了：如果有一个CPU，ops是2600k；加一个CPU，就成了1250k；24个CPU更烂，290k。
+
+　　好了，该是RvR大侠出手的时候了——他的解决方法很直观，使用退避的方法避免激烈竞争。在spin之前执行个循环退避一下，明显的一个疑问是该循环多少次呢？RvR通过计算在有多少处理器释放该锁之后我们才能得到锁来估算循环的数量：每个CPU循环50次。再后来，50这个数字也变成动态可以调整的：如果锁被占有着（Busy）就增加延迟，反之，如果发现延迟过长（延迟之后前面已经没有其他等待者了）就减少之。最终目标是做到每次抢到锁之前平均自旋2.7次，当然这也是经验值啦。如果所有锁都使用相同的延迟值，当然不是最好情况，所以，RvR的补丁里将这个延迟弄成了per spin lock的。不过，Michel Lespinasse做了些实验，他觉得如此复杂的启发式延迟长度并不能带来成比例的性能收益。
+
+　　我觉得RvR的邮件和代码写得很清楚，细节比LWN的文章来得直观，屌丝人人爱代码不是？详见邮件列表呗： http://thread.gmane.org/gmane.linux.kernel/1416145
+
+==The mempressure control group proposal==
+*https://lwn.net/Articles/531077/
+
+　　我们在[[内核月报2012-11#vmpressure_fd()|内核月报2012-11]]中介绍过一种内核将内存压力反馈给用户空间的机制。就前个版本的补丁，Andrew Morton意见是功能分割不够合理，这可能导致用户会针对特定版本的内核做不同的微调，从而使整个系统在演化时变得难以测试。Andrew建议给内核更多控制权，并且为用户空间的内存扫描和释放提供某种接口。这种接口可以控制用户空间的回收行为，如果用户空间不能满足回收需要了，内核还可以接手做。基于这些反馈，Anton Vorontsov发出了新的补丁。
+
+　　新版本补丁废弃了以前的系统调用接口，而换成基于cgroup的结构，这种设计可以与内存控制器集成，这意味着应用可以在全局或者memcg内存紧缺时都能接收到通知。Anton新实现的用户空间shrinker基于“内存块”的概念，大小由应用程序决定。这种设计假定了应用程序的分配单元以“内存块”为单位，但这个参数并不必与应用的真实情况完全一致，但当然是越一致效果越好。新框架下，应用程序应该按这种方法操作：
+
+#应用通过打开文件cgroup.event_control访问控制接口。
+#应用通过打开文件mempressure.shrinker访问shrinker接口。
+#使用一个event fd接收通知。
+#将event fd、shrinker fd、内存块大小写入控制接口。
+#最终应用向shrinker接口写入分配或者释放了多少块。
+#内核可以使用这些信息推定应用中有多少内存是可以回收的。如果内核希望应用释放些内存，可以通过event fd告诉应用希望释放的内存块数，内核假定应用在下次读取event fd之前会尝试释放这些内存块。如果应用因为某些原因无法释放，可以将差值写入shrinker接口。
+
+　　目前看来这个补丁还需要不若干轮review才能进入内核，其中一个有趣的问题它如何与[[内核月报2012-11#Many_more_words_on_volatile_ranges|volatile ranges]]配合，并且，这两种机制同时存在是否是必要的呢？
+
+==Namespaces in operation==
+　　我想了半天，恐怕只有“流行感冒”能和“虚拟化技术”能有一比了，无论是传播速度和衍生变种的能力。使用虚拟化技术的动机很强劲，其中之一就是资源隔离。只因资源隔离使用“虚拟化”技术，性能代价又可能过于昂贵。所以，主流服务器操作系统都提供了单独进行资源隔离的技术，例如Solaris中的Zone、FreeBSD中的Jail，以及Linux中的name space。Linux 3.8的合并窗口终于接受了Eric Biederman的user namespace补丁集，某种程度上可以说这是一个里程碑——从此所有重要的Linux内核子系统都已经支持名字空间了，虽然并不完美但已经足够完整。所以，LWN特地准备了这个（未完）系列文章全面介绍名字空间API。
+
+　　目前有４篇文章，第一篇是概览，第二篇是API介绍，后两篇针对PID namespace做更详细的介绍。我们只摘要了前2篇文章。
+
+===namespaces overview===
+*http://lwn.net/Articles/531114/
+
+　　目前Linux实现了六种namespace，我们按它们的实现顺序介绍之，括号中CLONE_NEW* 代表在相关API中（即clone()、 unshare()、setns() ）标识对应namespace的常量名称。 鉴于namespace技术与虚拟化技术的概念相似性，在不引起混淆的前提下，我作如下缩写约定，host=全局默认名字空间，guest=子名字空间。
+
+#Mount namespaces (CLONE_NEWNS, Linux 2.4.19)　隔离一组进程的文件系统层次。在使用了新mount namespace后，mount()和umount()就会在新的文件系统层次上操作，而不是在全局（默认）文件系统层次上。一个直观用法与chroot很相似，但使用mount namespace更加灵活安全。同时，也可能有更复杂的用法，例如，利用mount object的主从关系自动传播mount事件（比如说可以让在host下挂载的光盘文件系统对于所有guest都自动可见）。mount namespace首次出现于2002年，NEWNS缩写也源于此，但当时还没有人意识到我们还需要在其他子系统上也实现类似的功能。IBM developerworks中有篇实战文章，内核文档中的Documentation/filesystems/sharedsubtree.txt也不错。
+#UTS namespaces (CLONE_NEWUTS, Linux 2.6.19) 隔离系统的标识——nodename和domainname—即uname()系统调用的返回值。这两个名字是可以使用sethostname()和setdomainname()系统调用设置。UTS namespace可以让不同的guest有各自的 hostname 和 NIS domain name。术语UTS源于传递给uname()系统调用的参数struct utsname，它是"UNIX Time-sharing System"的缩写，其实折腾过OpenSolaris源码的同学都有点印象的哈。要过年了，顺道再来个灯谜吧，/usr中的usr是什么缩写？user？哼哼。
+#IPC namespaces (CLONE_NEWIPC, Linux 2.6.19) 隔离某些IPC资源，具体地，就是System V IPC对象和 POSIX消息队列(Linux 2.6.30)。使用这种namespace的一般都是那些不用文件系统路径名作为标识的IPC机制。
+#PID namespaces (CLONE_NEWPID, Linux 2.6.24) 隔离进程ID的数字，换句话说，在不同PID namespace中的进程可能有相同的PID。这个功能的一个用途是在主机间迁移进程时可以做到PID不变。PID namespace也允许有guest有自己的负责初始化自身和收割孤儿进程的init（PID=1）。对于某个具体的PID namespace，它有两个PID，一个是namespace之内的，一个是namespace之外的。进一步地，PID namespace是可以嵌套的，因此，对于某层PID namespace中的进程来说，它在从该层PID namespace开始到全局PID namespace，每层都有一个PID代表它。进程只能看到它所在PID namespace之内的其他进程，从而只能对这些进程进行操作，例如发送信号等。
+#Network namespaces (CLONE_NEWNET, 始于Linux 2.6.24，约大部完成于Linux 2.6.29) 提供网络资源的隔离，即每个network namespace都有自己的网络设备、IP地址、IP路由表、/proc/net目录、端口号等等。配置合理的路由规则可以将输入报文直接注入到guest之内。
+#User namespaces (CLONE_NEWUSER, 始于Linux 2.6.23，完成于Linux 3.8)，用于隔离用户和用户组ID。换句话说，同一个进程的UID和GID在namespace内外可以不同。就是说，host环境下的普通用户可以是某个namespace的特权用户，该进程在namespace内可以为所欲为，但在namespace之外又必须遵纪守法。自3.8以后，普通用户也可以创建user namespace了，因为普通用户在namespace之内可以作为特权用户，这意味着非特权应用也能访问以前只有特权用户才能访问的资源了。Eric Biederman 为了user namespace的正确性和安全性做了大量努力，但很多修改非常微妙、并且牵涉面比较广，以后还可能会得一些修补工作。
+
+　　我们可以看到namespace已经渗透到内核的各个子系统中，namespace的API也随之不断的演进扩展，从初始的一个系统调用clone()和一二个procfs文件，发展到更多的系统调用和procfs文件。下面我们就开始介绍API啦。
+
+===the namespaces API===
+*http://lwn.net/Articles/531381/
+
+　　这篇文章以UTS/mount namespace为例介绍了namespace API的使用方法。API包括两部分：系统调用和procfs。
+
+====使用clone()在新namespace中创建子进程中====
+
+　　创建新namespace的一种方法是通过clone()系统调用，其实它是用来创建新进程的系统调用，可以认为是Linux上增强版本的fork():
+<pre>
+    int clone(int (*child_func)(void *), void *child_stack, int flags, void *arg);
+</pre>
+
+　　“增强部分”之一体现在flags参数上，有20多个CLONE_*标志，其中就包括刚才我们提到过的创建新namespace的CLONE_NEW*系列标志。例如，下面就是一个使用CLONE_NEWUTS的例子：
+
+<pre>
+    /* 完整代码，可以从 http://lwn.net/Articles/531245/ 下载到 */
+    child_pid = clone(childFunc, 
+                      child_stack + STACK_SIZE,   /* Points to start of 
+                                                     downwardly growing stack */ 
+                      CLONE_NEWUTS | SIGCHLD, argv[1]);
+    printf("PID of child created by clone() is %ld\n", (long) child_pid);
+</pre>
+
+　　例子代码在新UTS namespace创建了一个子进程，然后子进程调用sethostname()修改主机名（命令行参数）。之后分别让父进程和子进程打印出各自的hostname，以表示UTS的工作情况。以下是它的输出：
+
+<pre>
+    $ su                   # Need privilege to create a UTS namespace
+    Password: 
+    # uname -n
+    antero
+    # ./demo_uts_namespaces bizarro
+    PID of child created by clone() is 27514
+    uts.nodename in child:  bizarro
+    uts.nodename in parent: antero
+</pre>
+
+　　除了user namespace，创建其他namespace都需要一定特权（CAP_SYS_ADMIN），原因显而易见，我们可不想让系统的主机名随便变化，这些导致一系列麻烦和安全隐患。
+
+====/proc/PID/ns中的文件====
+
+每个进程在/proc/PID/ns目录下都有分别对应每种namespace的一个文件。从3.8开始，这些文件作为符号连接出现，可以作为针对该进程某namespace执行某些操作的句柄（handle），例如：
+
+<pre>
+    $ ls -l /proc/$$/ns         # $$ is replaced by shell's PID
+    total 0
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 ipc -> ipc:[4026531839]
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 mnt -> mnt:[4026531840]
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 net -> net:[4026531956]
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 pid -> pid:[4026531836]
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 user -> user:[4026531837]
+    lrwxrwxrwx. 1 mtk mtk 0 Jan  8 04:12 uts -> uts:[4026531838]
+</pre>
+
+这些符号连接的一种用法是用来检查两个进程是否运行在同一个namespace下——内核保证相同的namespace，它们符号连接的inode也是相同的，上面符号连接文件内容中的数字部分（如uts:[4026531838]中的4026531838）其实就是inode编号。回到前面UTS namespace的例子，我们可以验证一下：
+
+<pre>
+    ^Z                                # 暂停父子进程执行
+    [1]+  Stopped          ./demo_uts_namespaces bizarro
+    # jobs -l                         # 显示父进程PID
+    [1]+ 27513 Stopped         ./demo_uts_namespaces bizarro
+    # readlink /proc/27513/ns/uts     # 显示父进程UTS namespace
+    uts:[4026531838]
+    # readlink /proc/27514/ns/uts     # 显示子进程UTS namespace
+    uts:[4026532338]
+</pre>
+
+　　/proc/PID/ns符号连接也可以有其他用处：如果我们打开某个符号连接，那么只要不关闭这个文件描述符，对应的namespace将始终存在，即使其内部所有进程都已经退出了。相同的效果也可以通过bind mount做到：
+
+<pre>
+    # touch ~/uts                            # Create mount point
+    # mount --bind /proc/27514/ns/uts ~/uts
+</pre>
+
+　　在3.8以前，/proc/PID/ns下文件都是硬连接，并且只有ipc, net, 和 uts 。
+
+====加入已有的namespace：setns()====
+
+　　namespace之中必须有进程才真正有价值，所有，对于所有进程都退出的namespace，只有我们允许新进程加入它时才有意义。而这就是setns()系统调用的目的了，更精确地，setns()切断进程与原namespaec的关联，将自己关联到新namespace上：
+<pre>
+    int setns(int fd, int nstype);
+</pre>
+　　fd参数指定要关联到哪个namespace上，它是一个/proc/PID/ns/内文件的打开文件描述符，要么是直接打开的，要么是打开的是bind mount之后的位置；而非０的nstype参数(CLONE_NEW*)允许内核检查namespace类型，０值则跳过这种检查。
+
+　　配合使用setns()和execve()允许我们构造一个简单有用的工具：在指定namespace中执行程序的应用。在3.8之前，不允许setns()加入 mount, PID, 和 user namespaces，但3.8之后它支持所有namespace啦！
+
+====如何脱离namespace: unshare()====
+
+　　namespace API中最后一个系统调用是unshare()：
+<pre>
+    int unshare(int flags);
+</pre>
+
+　　unshare()类似于clone()，但它的功能作用于当前进程——根据flags（CLONE_NEW*）创建新的namespace并使当前进程成为其成员，即，unshare()的主要目的是在不创建新处理/线程的条件下，创建新的namespace。简单直接不再哆嗦。
+
+===PID namespaces===
+*http://lwn.net/Articles/532271/
+*http://lwn.net/Articles/532748/
+
+　　这两篇更深入地介绍PID namespace的procfs接口，以及与相关系统调用的关联，不难理解，有兴趣就冲上去吧~~
+
+==Per-entity load tracking==
+*https://lwn.net/Articles/531853/
+
+　　文章首先回顾了一下任务调度器和为什么有了CPU利用率还需要衡量“load”。后面的内容更有意思一些：Paul Turner的per-entity load tracking已经合并到3.8内核里。之前的CFS以每个CPU上的运行队列(per cpu runqueue)为单位计算load，但使用了group scheduler之后，每个cgroup都有一个自己的per CPU运行队列，而如果内核需要了解每个cgroup对系统整体load的贡献情况，原来的方案就不能满足需要了，而且基于per CPU runqueue的方法也有结果波动过大的缺点。
+
+　　per-entity load的方法则是把cgroup内的所有任务都串接到一个队列上。计算load时，时间以一个毫秒（准确地说是1024µs）为单位向前滚动。一个entity在周期p<sub>i</sub>对系统load的贡献就是该周期内可运行部分时间（任务正在运行，或者处于就绪状态）。周期越旧，对当前load影响越小，具体地，令Li为周期p<sub>i</sub>对当前负载的贡献，则当前load为：
+
+L = L0 + L1*y + L2*y<sup>2</sup> + L3*y<sup>3</sup> + ...
+
+　　这个公式的优点是计算当前load不需要保存完整的历史数据，只需要累加就行了。其中，y是小于1的衰减因子。目前取值为使y<sup>32</sup>=0.5的值（当然计算进程是以定点方式进行的），即32ms之前的load对当前load有50%的贡献。3.8内核里，会对阻塞掉的任务，也使用相同的计算方法，然后将"阻塞load"与以上"CPU load"相加得到完整的per-entity load。当然如果一个阻塞任务之后进入就绪状态，就会算入上面的CPU load公式里。此外，load计算还跳过了在CPU bandwidth controller控制下的throttled processes。对这些per-entity load求和就可以得到整个系统的load了。
+
+==Deadlocking the system with asynchronous functions==
+*https://lwn.net/Articles/532866/
+
+　　一月初，Alex Riesen报告了在新内核上使用USB设备时遇到一些麻烦，其中最重要的是能够容易将系统锁死。最终Ming Lei定位到了问题的根源——用来提高并发性的内核异步函数调用机制。在概念上它非常简单：使用async_schedule()异步调用函数，然后这个函数稍后会在其线程内执行。也有许多方法等待函数异步执行完成，其中最粗暴的就是async_synchronize_full()，这会等待所有未完成的函数调用。当然也有等待特定函数的API，但如果调用者不知道底层有多少异步函数调用，async_synchronize_full()就是唯一的选择了。
+
+　　问题就出在async_synchronize_full()上，使用它有一个微妙的风险，例如——块设备层使用I/O scheduler优化I/O请求，而内核可能按需将对应的内核模块文件加载上来，这可能需要读取文件，在加载模块的函数request_module()里面调用了async_synchronize_full()等待文件读取完成。但当我们发现了一个新设备时，块设备时需要做一些要求I/O的初始化操作（例如读取分区表），其中就有可能包括加载另外的I/O scheduler内核模块，因此再次通过request_module()调用async_synchronize_full()，从而进入了“休眠直到当前功能结束”的怪圈。
+
+　　发现死锁不易，修复死锁也并不简单。Ming建议直接在request_module()中去掉async_synchronize_full()，但Linus不支持这个方法。最佳方案当然是在request_module()中只等待加载模块需要的I/O操作完成，但目前架构中还没有实现这点，并且实现也不是一蹴而就的事情。Tejun曾经认为可以用避免等待可能会死锁的I/O请求的方法，但通用检测方案并不容易实现。最后，Tejun暂时弄了个workaround，他增加了一个新的进程标志 (PF_USED_ASYNC) 标识某进程是否已经启动异步调用。加载模块时会检查这个标志，如果设置了就跳过async_synchronize_full()调用。
+
+　　明显地，这个bug在其他任何可能加载模块的地方仍然可能出现，怎么办呢？作为一个workaround，就“眼不见，心为净”了，爱咋咋地！
+
+==Supporting variable-sized huge pages==
+*https://lwn.net/Articles/533499/
+
+　　有些体系结构上提供Huge pages功能，例如在x86-64架构上默认页面大小为4KB，而Huge pages大小为2MB或者1GB。这个功能的优化效果源于这么几个缘故：更少的缺页异常（即VM花在CPU上的时间更少）、更浅的页表深度（更少的访存次数）、减少TLB footprint（即更少的访问页表内存次数）。目前，使用Huge pages的方法有三种：
+#shmget() + SHM_HUGETLB 标志（2.6.0以后）
+#mmap() + MAP_HUGETLB 标志（2.6.32以后）
+#Transparent（透明） Huge Pages功能 （2.6.38以后）
+　　但是无论是以上哪种API，都没有指定huge page大小的功能，因此内核会使用默认的huge page大小。像x86_64，有些体系结构提供多种huge page的大小，而应用程序也有希望使用不同的配置的需求，例如在NUMA node之间要共享内存的应用会使用小一些的huge page，而只在本地NUMA node工作的应用则会使用最大可能的huge page——现在这不再是梦想了！
+
+　　Andi Kleen对shmget()和mmap()扩展补丁已经合并到了3.8合并窗口之中。问题在于我们如何使用这些API把长度信息传递给内核呢？Andi的答案是使用这两个系统调用中flags参数，利用其中未用的比特，他的设计里是使用高26至31比特，即0xfc000000。如果这些标志位为０，就使用默认的huge page大小，非零值表示应用希望的huge page大小。如果体系结构无法支持要求的huge page长度要求，就会返回ENOMEM错误。应用程序可以通过读取/proc/meminfo中Hugepagesize行检测默认的huge page长度，如果打开了CONFIG_HUGETLBFS，可以通过扫描/sys/kernel/mm/hugepages得到当前可用的huge page长度。
+
+　　例如，在x86_64上可以使用以下代码：
+<pre>
+    #define SHM_HUGE_SHIFT  26
+    #define SHM_HUGE_MASK   0x3f
+    /* Flags are encoded in bits (SHM_HUGE_MASK << SHM_HUGE_SHIFT) */
+
+    #define SHM_HUGE_2MB    (21 << SHM_HUGE_SHIFT)   /* 2 MB huge pages */
+    #define SHM_HUGE_1GB    (30 << SHM_HUGE_SHIFT)   /* 1 GB huge pages */
+
+    shmget(key, size, flags | SHM_HUGETLB | SHM_HUGE_2MB);
+</pre>
+
+　　关于这个补丁有一点小担心，就是flags字段的空闲比特面临枯竭了（引入这个补丁后，还剩下６位，要占座的同学请尽快），以后我们要么引入使用64位flags参数的新系统调用，或者开始复用prot参数中的空闲位置。窃以为都不是什么好招儿，都够黑的。
+
+=其他有趣链接=
+*LWN's 2013 Predictions 有理有据 http://lwn.net/Articles/531082/
+*FreeBSD 9.1 发布 http://www.freebsd.org/releases/9.1R/announce.html
+*RHEL 5.9 发布 https://access.redhat.com/knowledge/docs/zh-CN/Red_Hat_Enterprise_Linux/5/html/5.9_Release_Notes/index.html
+*30 Linux Kernel Developers in 30 Weeks https://www.linux.com/news/special-feature/linux-developers
+*Systemd 197 becomes distribution-agnostic 这个工作不容易 http://www.h-online.com/open/news/item/Systemd-197-becomes-distribution-agnostic-1779018.html
+*Linux/Windows 8双引导系统的用户注意了 http://www.h-online.com/open/features/Linux-and-Windows-8-Fast-Startup-puts-data-at-risk-1780640.html
+*Making EPERM friendlier 其实不限于EPERM/EACCES了，这砣文章讨论了如何改进的现有错误处理框架 http://lwn.net/Articles/532771/
+*Xtables2 vs. nftables 介绍两种下一代xtables方案的优劣情况和开发进展 https://lwn.net/Articles/531752/
+*perfbook 更新 http://paulmck.livejournal.com/34402.html

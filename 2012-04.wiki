@@ -1,0 +1,126 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.4.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.1.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.4.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.13.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.7.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-220.13.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.4还没有发布，但合并窗口已经关闭，以下一些文章，喜欢尝鲜的同学可以先看看
+#http://lwn.net/Articles/487417/
+#http://lwn.net/Articles/488131/
+
+=文章摘要=
+==Allocating uninitialized file blocks==
+　　http://lwn.net/Articles/492959/
+
+　　fallocate()是预留连续磁盘块的一个重要手段。该操作只是初始化元数据，不会写入数据。元数据中记录了哪些位置已经写入过数据，哪些位置没有写入过数据，因此可以保证在用户读取没有写入过的部分时，读到的结果是0。但实际上，应用程序一般能够保证只在写过的位置上读取数据。此时，甚至初始化这些元数据的时间也可以优化掉。正在出于这种考虑，我们的文卿同学，引入了一个新的标志FALLOC_FL_NO_HIDE_STALE，在一个随机写测试中，这个补丁将完成时间从76秒缩短为18秒。但是，针对这个补丁还有些反对的声音，主要是安全因素上的考虑。
+
+==2012 LSF 文件系统和I/O子系统讨论总结==
+　　http://blog.tao.ma/?p=36
+
+　　中文的，感谢伯瑜同学倾情献书：）
+
+==2012 Ext4 workshop总结==
+　　http://blog.tao.ma/?p=27
+
+　　中文的，再次感谢伯瑜同学倾情献书：）
+
+==Comparing the real time scheduling policies of the Linux kernel and an RTOS==
+　　http://www.embedded.com/design/embedded/4371651/Comparing-the-real-time-scheduling-policies-of-the-Linux-kernel-and-an-RTOS-
+
+　　这砣文章中关于抢占操作系统与实时操作系统的介绍并不严谨也不完整，但后面关于调度策略的总结还是值得一提的，从概念上重温了一下不同策略下任务切换的条件：
+*Normal
+#阻塞在同步资源上，例如I/O block, mutex, semaphone...
+#主动放弃处理器 (调用 sleep() 或者 pthread_yield()).
+#调度器根据任务的优先级计算每次的运行时间，当运行时间用光的时候，调度器会选择其他任务。
+*FIFO
+#阻塞在同步资源上，例如I/O block, mutex, semaphone...
+#主动放弃处理器 (调用 sleep() 或者 pthread_yield()).semaphore...)
+#被高优化级的任务抢占。
+*Round Robin
+#阻塞在同步资源上，例如I/O block, mutex, semaphone...
+#主动放弃处理器 (调用 sleep() 或者 pthread_yield()).semaphore...)
+#被高优化级的任务抢占。
+#用光时间片。
+
+== AutoNUMA: the other approach to NUMA scheduling ==
+　　http://lwn.net/Articles/488709/
+
+　　上次我们介绍了Peter Zijlstra的NUMA优化补丁，而Andrea Arcangeli就相同问题也在邮件列表发出了他的解决方案，其中没有使用home node的概念。Andrea的方案是引入两种内核线程：一个是knuma_scand，它会扫描每个进程的地址空间，设置其中“匿名页面”的标志位，从而使硬件认为它是没有“映射”上来的，因此，在page fault时，内核可以记录下相应NUMA信息：对每个进程，设计了一个数组保存最近访问的NUMA node列表;对于每个page, 只保存最近访问的NUMA node。在发生任务调度时，调度器根据以上记录的进程内NUMA信息决定是否做迁移。另一种内核线程是knuma_migrated，每个NUMA node一个。当page上发生连续的non-local fault时，就可能启动page的迁移。这个方案目前有一些缺点，首先在scheduler内部增加了一个for-cpu-loop，另外per-page的内存负担也有些大。也许，与PeterZ的方案组合起来会有很好的结果。
+
+==2012 Linux Storage, Filesystem, and Memory Management Summit ==
+　　http://lwn.net/Articles/490114/
+　　http://lwn.net/Articles/490501/
+
+　　文件系统和块I/O的讨论这里我就跳过了，大家可以参考伯瑜同学的文章！这里主要是MM方面讨论：
+
+===Memory vs Performance===
+Dan Magenheimer发起了讨论“在性能不变的前提下降低限制内存使用”，主要困难在于如何度量应用需要多少内存。除了跟踪应用的大小，Magenheimer提出可以跟踪工作负载的变化以得到估计值。RvR指出这种方法在系统已经颠簸时有困难，但Magenheimer回应说可以通过跟踪“refaults”缓解这个问题。最后，Magenheimer希望在RAMster中应用这些主意，最终讨论又返回到如何确定“饱和点”的位置，明显这需要借助控制理论的反馈方法，但问题在于在虚拟机环境，虚拟机几乎没有可用的反馈机制区分负载的优化级。
+
+===Ballooning for transparent huge pages===
+RvR发起的讨论，以THP对虚拟化下的优化开始——在使用nested page table时，常规情况下会有双倍的性能开销。而使用huge pages，大幅降低了这方面的需求。但气球驱动（Balloon)可能导致增多内存碎片，从而阻止使用huge page。其中一个解决方案，是让气球驱动也使用2M pages，这个简单方案的缺点在于气球驱动往往会回收大量内存，使guest内核本身很难再整理“内存碎片”了。RvR给出的方案是让Ballooning pages成为moveable的，因为这些页面只有一个引用计数，这个修改并不困难，不过，需要同时修改气球驱动和hypervisor。另外，这个修改短时间内还不会出现，估计RvR已经忙得不行了吧？！是个伸手的机会呢~
+
+===Finding holes for mmap()===
+找出free space需要有一点点优化的线性搜索，RvR指出某些工作负载中有上千个VMA，此时找出free space可能是个昂贵的操作。Andrea Arcangeli觉得可以使用Argumented RB tree（我们以前介绍过的），而RvR更喜欢使用再简单的方法，用一个RB tree上的callback，这样VMA都能够知道它“之下”的free space的大小。这个议题目前没有定论。
+
+===Memory hotplug===
+Hiroyuki Kamezawa发起了这个讨论，他指出，在基于Ivy bridge平台的全NUMA结点（full NUMA nodes）进行热插拔时，有些数据结构在unplug之前是不能释放的。解决这个问题的基本方法是将这些结点声明为ZONE_MOVABLE，并将这种数据结构分配在其他node上。一种方案是只使用一个node引导，之后再“热插入”其他结点，将它们都标记为ZONE_MOVABLE。真正的问题在于物理CPU与NUMA结点的映射并不是固定的，它可能受BIOS设置、内存条插法的影响。之后的讨论主要是集中在如何实现映射方法，但没有一致结论，大致的结果是这个映射会在用户空间完成，要么是udev，要么是另一个管理工具，再将映射后的结果通知内核。映射后的会是一个human readable name。
+
+===Issues with mmap_sem===
+在Michel Lespinasse在“估算工作集”上实现page table walker时，发现在不少情况下持有mmap_sem做写操作时可能有性能负面影响，例如，修改文件atime的同时要访问它的mmaped数据，或者在持有mmap_sem时扫描文件。这可能导致ps这种程序长时间没有响应。一个提出的方案是：在进入文件系统操作某个页面之前，先标记这个任务，如果文件系统需要阻塞，并且这个任务被标记过，就会释放这个mmap_sem，唤醒之后，文件系统在停止点继续运行。虽然大家对这个方案都还颇有微词，方案本身也的确有一些限制。最终的决定，是先实现这个方案出来试试，看看效果如何，先在实践观察一下问题的具体表现，然后再讨论更合适的方案。
+
+===Statistics for memcg===
+前阵子我们提过，cgroup中的hierarchical概念，当时给大家的印象恐怕是，这个功能的未来凶多吉少。但这次Johannes Weiner发起的一个关于memcg上统计讨论，却是与hierarchical reclaim有关的。他希望能够有计数器区分一个memcg的“内部压力”和“外部压力”，例如，假定有如下三个memcg
+<pre>
+    root
+        cgroup A
+            cgroup B
+</pre>
+触发B上回收的原因，可能是B的内存使用量超过了hardlimit; 也有可能是A的内存使用量超过了hardlimit，或者全局内存压力。因此我们需要分别统计这两种情况，原则上这个想法得到了大家的认可，实现方法上也没有太大异议。
+
+===MM scalability===
+Andi Kleen介绍了一下他在benchmark中发现的MM子系统内的一些scalability问题：
+#内存占用很大的进程在fork时，可能产生长度以千计的VMA链。
+#页面回收所触发的TLB flush的针对每个页面IPI。
+Andi Kleen认为以上这些问题，可以通过批处理解决。但这些回收的页面可能不是从LRU中回收的，而不是某个任务的mm_struct（因此并不连续），这样按order或者是批处理也是有问题的。最好是收集到多个页面或者从多个mm_struct构造一个页面链表之后，再发送一个IPI。
+
+另一个问题是清除access位后是否应该做TLB flush，这个标志位可能影响页面回收机制。这点还没有达到一致，但该页面在非活跃链表（inactive list）中的时间长度应该已经足够保证对应进程已经被调度走并已经刷新了TLB。但完全依赖于这点并不行，另一个可选方案是延迟flush然后与其他动作合并为少量的IPI全局通知。这个补丁很快就会发送了邮件列表中继续讨论。
+
+Kleen提出下一个问题是当把页面释放回zone list时drain_page()会有一些锁冲突，此时也会发送大量的IPI。
+
+他的最后一个问题，一般意义上的swap clustering工作得并不好，在发生交换时不能期待虚拟地址连续，因为扫描页表方式的变化，这点在2.4内核更合理一些。目前还有一些与swap性能有关的补丁，因此这个问题需要重新评估。
+
+==Runtime filesystem consistency checking==
+　　https://lwn.net/Articles/490291/
+
+　　在LFS上，来自多伦多大学的Ashvin Goel介绍了他们关于《文件系统的运行时一致性检查》的工作，不过这部分工作目前还处于研究阶段，还没有达到产品级的可靠水平。之所以需要在运行时做一致性检查，是因为离线检查时问题往往已经变得比较严重了，而且耗时和困难重重，也难以做到完成安全的自动化。而现有的可靠性方案，如 Journals、RAID和checksums只能针对VFS层的问题，他们都假定文件系统实现是OK的，修复这些错误也依赖于离线检查。但运行时检查不可避免地增加了运行时代价，Goel指出，我们可以将“全局不变式”转换若干个“局部不变式”，只要能够保持“局部不变式”，“全局不变式”就也是安全的，而这些转换的副作用可以降低对性能的影响，目前的性能代价是降低了2%的IOPS。目前的运行时检查实现方法，是在文件系统与块层之间增加了一个环节，额外维护了一套元数据映射信息，进而使用这些信息检查文件系统的可能错误。
+
+==Toward more reliable logging==
+　　http://lwn.net/Articles/492125/
+
+　　printk()对于内核开发者实在是太重要了，但它的设计长久时间以来都没有大的变动，目前的重要问题在于难于自动组织，自动地从中分离出重要信息。因此，将其变得更为结构化的努力也就不足为奇了。Lennart Poettering 和 Kay Sievers的补丁包括以下一些改变：首先，将日志缓冲从面向字符的流式缓冲，转换成了面向消息的缓冲。每条消息由消息头和缓冲组成，而消息头由长度、序号、facility number和优先级组成。在发生缓冲溢出时，基于消息的设计可以避免出现不完整的数据，而其中的序号可以通告用户空间发生了溢出。另一个有意义的改变是引入了facility number和一个"dictionary"，后者包含形如"KEY=value"的键值对，内核代码可以使用这两种机制标识产生日志的设备等，这对于日志自动解析器是个好消息。
+
+=其他有趣链接=
+#C11呼之欲出。C Finally Gets A New Standard http://drdobbs.com/cpp/232800444
+#glibc的“昨天、今天和明天”。A turning point for GNU libc http://lwn.net/Articles/488847/
+#微处理器的历史足迹概览，可以是图形化的哦。CPU DB, a complete database of processors for researchers and hobbyists alike.  http://cpudb.stanford.edu/
+#2.4 kernel releases come to an end https://lwn.net/Articles/491245/

@@ -1,0 +1,106 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.1.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.1.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.7.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.4.2.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-220.7.1 changelog|详细变更列表]]====
+
+=Upstream=
+
+3.3发布。
+
+==网络子系统==
+*合并Teaming work。Jiri Pirko设计实现了这个最终要替换掉bond的功能：与bond类似它也实现了链路使聚合。除了高性能的目标之外，teaming work的设计更简单、可伸缩性更强。并且管理操作是通过netlink完成的，在用户空间有一个library可以协助完成管理工作。
+*合并了Open vSwitch需要的几个组件。因此，Open vSwitch现在可以操作二、三、四层的网络数据了，这是个重要的进展。例如，这让Open vSwitch能够以更加灵活的方式管理网络。
+*Priority。引入基于cgroup的net_prio，使用这个功能允许管理员根据应用程序设置流量的优先级，使用上还挺简单的。并不依赖于SO_PRIORITY选项。
+*TCP buffer controller。将memcg引入到TCP buffer管理的逻辑中，这个我们以前在内核月报里介绍过的，是memcg限制内核内存的一个部分。
+*sch_red: 切换为Adaptative RED，random-drop/tail-drop thresholds根据流量动态计算。
+*Dynamic Queue Limits(DQL)。试图是在OS这一层次上缓解Buffer bloat问题。Buffer bloat是指在现代网络中，包括在两端的硬件和软件以及中间结点都各种各样缓冲，这些缓冲越来越过度化，导致网络中的延迟越来越严重，例如，传奇人物Jim Gettys吐槽在100Mbps链路上居然观察到100ms的延迟。另外，过度缓冲的行为，也与TCP估算网络是否拥塞（是否丢包，是一种广泛使用的方法）的方法有冲突。DQL，通过根据负载情况动态调整队列大小。这个机制适合有以下特征的队列：
+#队列内只能容纳一定限制的对象。
+#有一个针对出队对象的周期性处理过程。
+#当队列内的对象超过一定限制时出现了“饥饿“现象。队列中的对象已经被消化掉，但处理过程并没在运行，因此新的对象被阻塞了（入队后无法得到及时处理）。
+#希望使队列中的对象数量保持最少。
+显然，网卡的发送队列符合这些特征。DQL的调整对队列长度的方法：
+#如果上一个”时间段“内队列满载，并且队列内目前没有任何对象。这时，队列处理饥饿状态，指数性增长队列长度;
+#当队列长度超过防止饥饿发生的长度一定程度时，就减少之。
+详见：http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=75957ba36c05b979701e9ec64b37819adc12f830
+
+==文件系统==
+*btrfs 这个版本的内核增加了大量balancing/restriping代码，可以对一个btrfs volume中数据进行重新组织。一个有趣的应用是这允许了btrfs用户在几种RAID模式间互相切换，例如，从RAID1切换到RAID10。此外 ，还有一些可选功能，例如，完整性检查等。
+*ext4 快速调整文件系统大小，这主要是内核中的修改，例如将20GB文件系统扩展为230GB，只需要3.5秒，而之前需要5分钟之久。可惜的是这个功能还不支持ext4的一些新特征，例如bigalloc
+*XFS 删除nodelaylog挂载选项，解决了写元数据时的XFS性能瓶颈。
+
+==体系结构支持==
+*支持EFI_STUB，使用EFI时内核可以不再借助bootloader而直接加载到内存中。
+*提供基本的ACPI5支持。
+*vsyscall，默认为用traps模拟，提高安全性，但性能上有些负面影响。
+
+==核心子系统==
+*VM 3.2内核已经修复了可能因为写入低速设备导致的性能问题[[内核月报2011-11#Huge_pages.2C_slow_drives.2C_and_long_delays|See here]]，3.3内核修复了在memory compaction和THP上其他可能的问题点。另一个改变是引入__GFP_WRITE标志，这向zone allocator提示此页面很可能会成为dirty page，在分配这种页面时，分配器会判断不同memory zone间的dirty page数量的平衡，从而避免kswapd过早启动writeback导致的性能降低。
+*还有一些小玩意儿：
+**支持进程的”冻结“和”解冻“：可以把一个进程冻结，然后在另一台机器上解冻。
+**引入hidepid引导参数，可以将某些进程的/proc/<PID>目录从/proc上隐藏掉。
+**应用程序可以使用一个新的ioctl，查询一个存储设备是否是rotational，sysfs接口仍然可用。
+
+=文章摘要=
+
+==Fixing control groups==
+　　http://lwn.net/Articles/484251/
+
+　　最近展开了针对cgroup中的”层次（hierarchy）“和"多重层次（multiple hierarchies）"概念的一次讨论。目前，cgroup中支持所谓的hierarchy，以进程为例，这可以将一组进程以树的关系组织，有两个很直观的”进程树“：按用户构造进程树、或者按应用构造进程树。一个观点是用进程继承关系自然淘汰掉这种层次关系，但这个方案显然过于粗暴。cgroup功能集里的一个重要部分，所谓的控制器，比如memory controller和I/O controller等，这些controller往往忽视cgroup的层次关系，只将进程关系看作一个平面。另一个问题，不是所有controller都需要cgroup的层次化，而同时支持这两种controller大大复杂化了cgroup本身。
+
+　　故事还没有结束————所谓的多重层次（multiple hierarchies）。我们是否应该允许一个进程同时属于多个进程树呢？理论上，这当然是个很强大的功能。但无论是开发者还是用户，都没有证据支持这个功能在实践中确实有用。而且MH使得控制器逻辑更为复杂。如果持续没有关于MH的开发和使用上的反馈，MH的功能很可能会快速消失于内核代码中。
+
+==Two approaches to kernel memory usage accounting==
+　　http://lwn.net/Articles/485593/
+
+　　简单说一下，目前的”内核内存记帐“进展。现在有两个实现，都只工作在对象缓冲层（Slab），一个只工作在Slub分配器上，另一个只工作在Slab分配器上。各有短长：其中一个可以支持内存的回收，但要求slub的使用者修改代码甚至增加额外代码才能利用memcg的好处; 另一个，不需要slab的使用者修改代码，但还没有回收内存功能的实现，而且比较复杂。目前，这两种方法还没有合并到主流内核的可能，好在两个补丁的作者有意合作 :)
+
+==The x86 NMI iret problem==
+　　http://lwn.net/Articles/484932/
+
+　　这是一个有趣但过于边缘化的主题。因为NMI无法被屏蔽掉，对处理NMI的代码的约束要求，比处理普通中断的代码更加严格。一个显而易见的约束是不能与非NMI代码竞争同一把锁。事实上，NMI的处理代码必须尽量简洁。在许多体系结构上，同一个处理器上的NMI处理是串行化的，即不要求NMI处理代码是可重入的。但是（我越来越喜欢这个词了）坏人总是有的————在x86_64上，NMI结束的标准就是iret指令执行完成，但问题在于如果在NMI处理代码中发生了异常（比如vmalloc），异常处理代码也是以iret结束的，而此时如果正好又有一个新的NMI中断在等待处理，坏事情就发生了：Linux在处理NMI中断时使用固定地址作为栈空间，因此，第二个NMI处理代码破坏了NMI栈，于是崩溃发生，连stack trace都不可用。
+
+　　有两个方案，一个是在结束异常时使用ret指令，但Linus反对这个方案，理由是处理NMI问题的代码最好不要”漫延“到其他组件上。Linus当然不是白给的，除了提出反对意见之外，还提出了自己的方案：定义一个per-cpu的指针变量，保存当前NMI处理代码的栈帧地址。当嵌套NMI发生时这个栈帧地址不为空，此时，嵌套的NMI代码不使用iret而使用ret返回（即让第二个NMI处于等待处理的状态）。之后，NMI触发的异常得到处理之后会返回到第一个NMI处理代码中。这个NMI处理完成时，即执行iret时，处理器是知道是发生了NMI内的NMI，这时，处理器会自动再次执行NMI处理代码。iret的原子性会保证NMI代码的一致性。在有完善方案之前，这看起来这是个完美的workaround。
+
+==Toward better NUMA scheduling==
+　　http://lwn.net/Articles/486858/
+
+　　NUMA对于Linux来说早就不是新鲜东东了。虽然目前提供了方法（mbind系统调用）可以让用户空间程序干预NUMA管理行为，但并不完美。任务调度的优化策略是尽量不让一个任务在多个NUMA结点间迁移，但NUMA的内存管理代码并与之协调。对于long time运行的进程，负面影响越明显————它们的大量内存分散于不同的NUMA结点中。Peter Zijlstra提供了一大砣补丁，由几个主要功能（概念）构成：
+*Lazy migration。在不同NUMA结点间做页面迁移时，不再直接复制，而只是简单地删除原有进程中的页面映射，在下次发生页面异常时再执行迁移动作。这个功能作为其余代码的基础之外，也暴露给了用户空间。
+*Home node。显然，第一次发生页面异常时，不应该执行结点迁移的逻辑。这就是引入Home node概念的动机。在fork出一个进程时确定它的home node，然后调度器尽量保证这个进程不再移植到其他node上。当然，如果”不迁移“会导致系统负载不均衡，迁移还是必须的、必须、必须的！这个功能，最终会减少内存页面在不同的结点上的分散性。
+*NUMA groups。这个就简单了，属于同一个NUMA group的进程，如果其中之一发生了迁移，组内其他进程也会被移植出去，这个功能，引入了两个系统调用。
+
+　　Peter的测试表明，使用这个补丁之后，86%的内存访问变得了”本地访问“，并且获取了显著的性能改善。
+
+==The trouble with stable pages==
+　　http://lwn.net/Articles/486311/
+
+　　3.0内核上引入了stable page的概念，这个功能意在防止修改正在写入设备的内存页面。因为像btrfs文件系统已经集成了校验和功能，如果在写入过程中内容发生变化而校验和没有重新生成，从而在之后读取数据时校验失败。原有的stable pages实现是将试图修改的进程直接阻塞掉。但目前有一些报告表明，这个策略很可能一些高延迟现象的源头，一个典型受害者——非常忙的系统里的日志记录进程。Tso认为增加一个文件系统挂载选项控制这个功能的开关，也许是解决方案，但问题在于这个方法需要管理员显式干预; btrfs的作者Chris认为如此长（数秒）的延迟，可能是其他原因触发的。其他人的想法，要么是避免写刚刚修改过的页面，或者将计算校验和代码的执行时机尽量推迟。不管怎么说，解决问题的第一步是得知道延迟究竟来自于什么地方，嗯，对！
+
+=其他有趣链接=
+
+#AMD cpu bug update -- AMD confirms! http://permalink.gmane.org/gmane.os.dragonfly-bsd.kernel/14518
+#McKenney: Transactional Memory Everywhere: 2012 Update for HTM http://paulmck.livejournal.com/31853.html
+#GCC 4.7在Sandy bridge上的表现还不错 http://openbenchmarking.org/result/1203145-BY-GCC47SAND88
+#Linux Kernel Performance: Flame Graphs 乍一看，还以为是娱乐休闲类的呢，其实人家挺正经的 http://dtrace.org/blogs/brendan/2012/03/17/linux-kernel-performance-flame-graphs/
+#CAP_SYS_ADMIN: the new root http://lwn.net/Articles/486306/
+#LFS 7.1 发布 http://www.h-online.com/open/news/item/Linux-From-Scratch-7-1-published-1463152.html

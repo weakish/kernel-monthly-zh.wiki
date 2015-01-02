@@ -1,0 +1,358 @@
+=致谢=
+*感谢陈鲍孜贡献的《Supporting KVM on the ARM architecture》，他的微博：http://weibo.com/chenbaozi
+*感谢马涛提供的文件系统答疑，他的微博：http://weibo.com/pagefault
+
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.11.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.6.2.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-358.11.1.el6 changelog|详细变更列表]]====
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.12.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.6.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-348.12.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.10发布
+==网络子系统==
+*TCP
+**支持TCP的TLP草案。这是一个IETF Internet标准的一个草案，未来很有可能成为正式RFC。我们知道如果丢包发生在窗口的中间，TCP可以使用快速重传、PRR、ER、FACK之类的机制做快速的丢失恢复，但如果丢包发生在窗口的尾部，以上这些快速恢复方法都无法奏效。TLP的工作原理就是使用“更积极”（例如，重复发送一个TCP segment等）的方法做丢失探测，试图快速恢复TCP的selfclock。据测试，对于短连接，TLP可以减少15%的重传超时，平均HTTP响应时间降低6%，相当可观呢。
+**去掉TCP cookie transactions (TCPCT) 支持，因为它对短ＴＣＰ连接的性能有负面影响，详见：http://git.kernel.org/linus/1a2c6181c4a1922021b4d7df373bba612c3e5f04
+**重写F-RTO，以符合RFC5682中的更新。
+*netlink套接字支持memory mapped I/O (MMIO)，可以零拷贝了，Yeah
+*支持IEEE 802.1ad规范，即 VLAN stacking or QinQ，可以在一个以太帧中插入多个VLAN tags，可以使用ip命令配置这个功能。
+
+==文件系统与存储==
+*合并bcache（block-layer cache），通过这个功能可以将快速磁盘（例如ＳＳＤ）作为其它磁盘的缓存。这种缓存，可以加速频繁的顺序读操作和写操作（因为写慢盘的操作被推迟了）。Bcache由Google的Kent Overstreet贡献，如device mapper的维护者Alasdair Kergon所述，bcache与3.9进入内核的dm-cache各有其应用场景。b-cache更适合于可以将一些小块写操作集中顺序化的情形。但有些开发者对目前的几种块系统cache做了性能测试，不过还没有大家认同的结论。
+*文件系统
+**btrfs。更紧凑extent元数据磁盘格式，每个tree block的extent引用从51字节降低到了33字节，这意味着在实践上extent tree的空间消耗有30-35%的降低，于是COW的代价也就更低了，内存中也可以存储更多extent信息，性能也因而得到了改进。
+**XFS。启用计算元数据CRC32c校验和的试验性功能，这其实是另一个更宏大项目（self-describing metadata）的一部分，以解决fsck在检查大容量文件系统时的速度问题，详见内核文档。
+**Ext4。支持预留区（reserved area）以保护数据的意外更改，例如boot loader数据可以保存在这个区域中。
+**FUSE。支持asynchronous Direct I/O以及asynchronous I/O的用户空间接口，GlusterFS和他的小伙伴们听到这消息后顿时惊呆了，帅啊。
+
+==基础架构==
+*UEFI bugs workaround。三星笔记本的UEFI，如果其固件空间使用超过了５０％就会因为垃圾收集bug导致系统无法引导，3.10引入了一个workaound的补丁，但解决起来并不是少写些数据那么简单，细节详见http://mjg59.dreamwidth.org/25091.html
+*tickless。引入更完整的tickless模式，实时系统中的延迟抖动现象应该可以得到一定缓解，详见上期的这砣[[内核月报2013-05#.28Nearly.29_full_tickless_operation_in_3.10|文章]]，此外，cpufreq子系统也支持ARM的big.LITTLE架构了。
+*KVM。改进KVM在Intel平台上的嵌套虚拟化支持（即在虚拟机中运行虚拟机）；支持Intel APIC虚拟化以提升中断处理效率；支持部分MIPS32处理器上的虚拟化。
+*Xen。在ARM上支持SMP；qemu可以通过新的pvpanic驱动告诉host一个guest已经崩溃。
+*Tracing。在perf中增加uretprobes支持，我们可以使用这个功能在用户空间进程代码的函数返回路径中添加断点；另外，通过perf的子命令mem与record/report配合也可以利用PEBS (precise event based sampling）做内存访问剖析了。ftrace可以使用多个缓冲区了，可以用于应付更频繁的调用流。
+*Cgroup。cgroup部分得到重新设计，主要是引入一些支持“版本化”的挂载选项，以解决当下的一些问题（抱怨主要针对hierarchy的不一致和复杂性）；合并内存压力事件通知补丁，详见月报以前的[[内核月报2013-01#The_mempressure_control_group_proposal|文章]]
+*三个牛轰轰的优化
+**rw_sem性能改进。包括几个优化，其中最显著的一个是推迟了唤醒多个读者时的O(n)计数操作，先唤醒一个读者。在有些场景下，pgbench的性能可以提高100%。
+**mutex性能改进。在slow path中先检查mutex状态以避免不必要的原子操作。在80-core CPUs的环境下有的测试提高近300%。
+**SysV IPC性能改进。有一系列的修改，主要包括更细粒度锁和个别情况下的无锁操作。Micro benchmarks显示有些情况下可以得到一个数量级的改进！。
+
+==文章来源==
+*LWN
+#What's coming in 3.10, part 1 https://lwn.net/Articles/548834/
+#What's coming in 3.10, part 2 https://lwn.net/Articles/549477/
+#The conclusion of the 3.10 merge window https://lwn.net/Articles/550205/
+*H-online
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-10-Part-1-Networking-1885040.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-10-Part-2-File-systems-and-storage-1894579.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-10-Part-3-Infrastructure-1897249.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-10-Part-4-Drivers-1897675.html
+*kernelnewbies：http://kernelnewbies.org/Linux_3.10
+
+=文章摘要=
+
+==Atomic I/O operations==
+*https://lwn.net/Articles/552095/
+
+Btrfs开发者Chris Mason吐槽说，让Linux文件系统在固态存储设备上高效运转起来就好比是在调试一台老破车。要想达到目标，必须在许多方向上都做出努力，“原子I/O”就是其中一部分。
+
+原子操作是地球程序员都知道的概念（如果您还不了解请wikipedia先或者复习一下教科书），先介绍引入“原子I/O”的背景：一般来说，文件系统的提交操作包括许多步骤：
+#将数据写入磁盘，然后等待数据写入完成；
+#将元数据写入日志，再等待元数据写入完成；
+#写入提交块（commit block）标记事务完成和随之而来的等待。
+所有这些等待都是实现文件系统的一致性所必须，但也对改进性能添加了严重阻碍。特别是有些应用，其中就包括大多数数据库应用，尤其对文件系统中等待造成的延迟特别敏感。如果可以减少等待，也可以向一次存储设备发送更多的请求。这样，对flash设备的垃圾收集子系统也更友好，因此flash设备的使用寿命也会有所改善。
+
+举几个原子I/O优化的粟子：目前btrfs的fsync()已经得到了优化，Josef Bacik将等待次数减少到了２次：一次是等待数据和元数据的写入，一次等待超级块的写入，这个优化已经带来了可观的性能提升，但原子I/O可以再减少一次等待。Chris说，这可以再提高10-15%的性能。另一个例子，Fusion-IO已经在其SDK和DirectFS上实现这个功能，测试表明，这个特性可以提高MySQL的TPS 43%，降低一半存储设备的损耗（wear），这是个很ＨＩＧＨ的优化，延长flash设备的使用寿命一倍，谁用谁说好不是？
+
+那么，这个API是什么样子的呢？遗憾的是，Chris开发的接口需要用户空间程序做一些修改，而且目前还只能支持direct I/O，原因是bufferred I/O下内核无法跟踪I/O操作；同时这个功能目前还限制了一次I/O操作的最大长度。应用需要使用O_ATOMIC标志打开文件。但这个接口还可更进一步：支持异步I／O，这也允许了应用向设备一次提交多个原子I/O请求，甚至是不同文件上的，实际上，Chris说，Oracle数据库使用了Atomic I/O后还避免了写多个文件系统时系统崩溃导致的数据库损坏问题，这个特征还可以简化数据库事务处理引擎和提升性能。对于内核而言，块子系统和文件系统的某些部分也需要改进，例如，需要引入某种有条件的主动unplug操作（启动块设备驱动的I/O操作），以及避免unplugging导致的可能死锁。如何提供可靠的测试保障也是一个挑战。
+
+Fusion-IO已经支持这个特性一段时间了，但Chris希望把这个特性的软件支持做得更普适一些，虽然SCSI规范中对向量原子I/O(Vectored atomic operations)还没有完成，但Btrfs已经可以支持这种操作了，其它文件系统的支持也正在进行中。plugging代码的异常处理也还需要进一步完善。FIO配套的测试代码也需要有人参乎一下。增大64KB的单次最大I/O长度也是一个TODO，此外，direct I/O和异步I/O的复杂性也是对文件系统的一个挑战，有可能不同文件系统的处理逻辑略有不同。此外，还有一种担心是原子I/O在不同厂商的产品上表现并不一致，虽然这个功能在Fusion-IO上的实现代价很低，但不代表着其它厂商也一定如此。还有，原子I/O也不能跨盘操作，这意味着内核的RAID实现也需要一些额外的工作才能支持原子I/O。这些都不是第一套补丁所能考虑到的。
+
+虽然也有一些原子I/O的替代方案（例如explicit I/O ordering和I/O checksumming），但目前看来原子I/O仍然能够充分利用新硬件优势的方案，一旦这个方案进入可用阶段，老破车是不是也能变小跑儿了呢？
+
+==ALS: Linux interprocess communication and kdbus==
+*https://lwn.net/Articles/551969/
+
+Linux中的IPC设计中包括了很多机制，可以分为三类：信号、同步、通信。细数一下，信号分为标准信号和实时信号；同步功能则包括semaphore、file locks以及较新的futex和eventfd；线程还可以使用mutex、condition variables、barriers、read-write locks等。通信功能也有许多选择：传输数据可以使用pseudo-terminals、字节流数据则还可以选择pipe、FIFO和stream sockets。对于消息型数据可以使用POSIX或者System V 风格的message queues。最后Linux还提供了POSIX和System V风格的共享内存机制。
+
+基本上，这些机制已经可以应付目前所有场景了，但事有例外——Android！Android开发者认为目前的这些IPC并不能满足他们的需要，所以他们在不断摸索着更合适的机制，已经趟过的河包括：高内存压力下会自动释放内存的Ashmem、用于与GPU打交道的物理内存共享机制Pmem，用于进程间交换小消息的binder。Greg KH评价说，binder是有些奇葩，它与d-bus很相似，但在Android之外的环境下使用却有各种安全缺陷，基本不可能通用化。
+
+实际上，基于消息的高性能IPC机制已经在汽车工业上得到了广泛应用，尤其是QNX平台上。这个机制在Linux上实际上也可以工作得不错，但知晓者并不多：http://www.icanprogram.com/simpl/
+
+另一个IPC机制称作KBUS，这是一些英国学生设计实现的一种内核小消息传递机制，但不支持文件描述符的传递，虽然其中包括一些数据复制操作，但在99%的情况下，这个机制工作得很好，看起来这个功能没有得到合并的唯一原因就是没有request for merge：）而d-bus则是一种纯用户空间的消息传递机制，虽然开始设计时没有将性能作为第一因素考虑，但不断有后来者试图优化其性能：两个有代表性的尝试：一是引入新的socket类型：AF_BUS，这可以将一次消息传递时的４系统调用减少为２次。另一个优化尝试由MW完成，他们出于简化代码的目的修改了libdbus，但测试表明这些修改也带来了巨大的性能提升，有些结果改进了360％。还有一个Go的dbus实现速度很快，所以，Greg KH总结说"if you want a faster D-Bus, rewrite the daemon, don't mess with the kernel”。
+
+kdbus，除了是一个更快的dbus之外，GregKH希望最终可以替换掉Android上的binder。GNOME项目中计划实现一个实现container概念的portals机制，这需要一个增强版的dbus：在没有任何额外唤醒的条件下需要支持多播消息和单端点消息，并且kdbus的任何接口都不应该有阻塞，是全异步的。不同以往，kdbus会在内核空间中用Bloom filter（《数学之美》里有讲哦，找找电子版：））实现了高效的消息过滤。当然，kdbus内部也有一个小的名字服务，概念上类似于一个精简的DNS。kdbus也可以提供可靠的消息序保证，相对之下，d-bus虽然做了许多努力，却只能提供单发送进程内的消息序。kdbus还支持传递文件描述符，对于普通数据，穿过kdbus内部只需要一次复制，即直接将数据复制到目标进程的地址空间内，甚至Tejun Heo也能跑通零拷贝了，但还需要更多测试。kdbus对于字节流数据可能也足够快了，GregKH还不确定是否需要支持字节流。因为身处内核之中，kdbus还轻松地提供了更多附加功能：namespace支持、audit支持、SELinux支持等。
+
+目前，虽然kdbus还没有合并到内核中，但systemd也已经开始向kdbus上迁移了。更好的消息是，Android开发者也同意在kdbus可用时切换到这个IPC之上。kdbus始终只是作为一个单机IPC出现的，网络子系统维护者认为这个功能不应该使用网络子系统提供的接口，因此，AF_BUS的方法算是GAME OVER了。汽车工业界尤其对这个功能表示非常有兴趣，虽然他们已经在使用了D-Bus，但他们还希望支持namespace、audit、SELinux, application separation等等。
+
+总得来看，这个项目的状态灰常健康，无论是从历史上看，还是从进展上，都非常有可能合并到upstream里。
+
+另外，关于Linux中的IPC机制，Greg KH推荐阅读Michael Kerrisk《The Linux Programming Interface》。
+
+==A kernel skiplist implementation and its API & benchmarks==
+*https://lwn.net/Articles/551896/
+*https://lwn.net/Articles/553047/
+===背景===
+Linux内核需要在许多子系统里管理不同索引范围的稀疏集合。例如，IOMMU需要跟踪每个PCIE设备域的设备内存映射和地址空洞、文件系统中的待完成（pending）缓存操作、extent状态、空闲extents等等。简单的链表并不能提供足够快速的搜索、插入和删除性能，因此内核实现了像红黑树这种高级数据结构，但仍然不能处理好多读多写者的情况，即使使用了RCU也不能很好地处理多写者的情况。最近，Chris Mason／Liu Bo在btrfs中设计实现了一个跳表实现，以支持像Btrfs或者XFS中多道并发更新extent索引的情况。
+
+William Pugh于1990年首先提出跳表的概念，作为平衡树的一种随机数据结构替代，它更简单、更快，也更节省空间。跳表由若干层级有序链表构成，高层链表包括下层链表元素的一个子集，每级链表的元素数量以固定概率递减，例如，如果级0链表有32个元素并且概率p=0.5，那么，级1链表就包括16个元素，级2包括8个，以此类推。每个级别链表内的元素是随机的，但每级链表的容量不是随机的。下面是一个跳表的示例图：
+
+[[file:skiplist-figure.png]]
+
+===历史===
+实际上，Josh MacDonald在Linux 2.4时就尝试过实现一个cache-friendly的跳表，他的实现在元素（键）达到一定数量时，空间效率和时间效率都要比红黑树好，但并没有激起大家的兴趣，Chris后来也研究了一下这个实现：因为这个版本的跳表使用读写锁限制了多个写者，只好另辟蹊径了。
+
+另一次实现跳表的尝试是由Con Kolivas完成的，他尝试在自己的BFS CPU调度器上使用跳表，但效果不太好：最坏情况差得让人无法接受。主要原因是调度器本身管理的“就绪任务数量”一般并不多，而且调度器本身的并发度并不高，这个领域并不在跳表的作战半径之内。
+
+最近（2011），Chris希望Liu Bo使用跳表替换掉目前用红黑树实现的extent_map（用于映射逻辑文件偏移到物理磁盘偏移）。Liu Bo在Con的工作基础之上增加了RCU支持，而Chris则进一步地改进了cache-friendly设计。最终，Chris希望这个数据结构的实现也能为内核其它组件所使用，Dave Chinner和他的XFS小伙伴们表示欢迎欢迎：）
+
+===Cache friendly设计===
+为了做到cache-friendly和高并发性，跳表的设计并不是很直观，下面是相关数据结构的关系图:
+
+[[file:skiplist-data-structures-graph.png]]
+
+在阅读以下介绍前，请铭记在心：Chris Mason的跳表实现管理的是范围索引，或者说extent，下文中也称为数据项（item）。每个extent是以一个索引/键指向的一对“开始-范围/长度”数字。更进一步地，每个跳表元素包括多个extents，称为slot。
+
+首先，跳表“头”由一个sl_list结构表示，它指向一个初始结点（用sl_node结构表示）。每个sl_node内包括一个指针数组（称为ptrs），数组的下标即跳表的层级。每个数组元素指向每个层次的链表头（用sl_node_ptr结构表示）。sl_node_ptr结构非常类似于内核的普通链表结构list_head，只不过链表头的prev字段指向包括该层级中最大键的项，这个prev指针在Chris跳表的并发设计中担负着重要角色。所有的锁（操作）都是在sl_node这个上的。真正的“开始－范围／长度”数据由sl_slot结构保存，sl_slot可以嵌入到用户数据结构中，引用计数机制由用户数据结构实现。sl_leaf结构的作用是将sl_node与sl_slot关联起来，并提供高效搜索的可能。
+
+注意sl_node数据结构中的ptrs指针数组是变长的，不同层级的sl_node长度并不相同，这提高了空间效率，但却可能导致出现内存碎片，Chris通过对不同层级使用的不同的slab cache规避了这个问题。出于cache-friendly着想，这个跳表处理键值时做了一些特别的设计：键值并没有嵌入每个数据项的结构中，而是在sl_leaf中设置了一个数组，目前数组长度SKIP_KEYS_PER_NODE定义为32，这个值是对缓存的命中率和高并发性的因素权衡而得出的数字；这样，搜索跳表中的数据就不用碰负责保存用户数据的sl_slot了，避免污染缓存。
+
+如果每个跳表元素包括32个数据项，最多有32级，并且p=0.5，那么Chris的跳表最多应该可以保存1370亿个extent。跳表的随机平衡特征意味它不用像红黑树那样要不断旋转才能保持平衡，这也造就了更简单的并发协议。
+
+===API与性能===
+跳表的API和内部实现还在不断地修整，所以我们不会太深入地介绍API细节，就先来个粗略的吧：
+
+<pre>
+#include <linux/skiplist.h>
+
+struct sl_list list;
+sl_init_list(&list, GFP_ATOMIC);
+int skiplist_preload(struct sl_list *list, gfp_t gfp_mask);
+int skiplist_insert(struct sl_list *list, struct sl_slot *slot, 
+			int preload_token);
+struct sl_slot *skiplist_delete(struct sl_list *list, unsigned long key,
+           	       		    unsigned long size);
+struct sl_slot *skiplist_lookup(struct sl_list *list, unsigned long key,
+				    unsigned long size);
+struct sl_slot *skiplist_lookup_rcu(struct sl_list *list, unsigned long key,
+    				        unsigned long size);
+</pre>
+
+这里面最令人费解恐怕就是skiplist_preload()了：这个函数的作用是在插入任何数据项之前确保分配了必要的内存并且会关闭内核抢占，它会返回一个“preload token”，然后再凭此token插入新元素，插入数据的示例代码如下：
+<pre>
+   int preload_token, ret;
+    preload_token = skiplist_preload(skiplist, GFP_KERNEL);
+
+    if (preload_token < 0)
+    	return preload_token;
+
+    ret = skiplist_insert(skiplist, slot, preload_token);
+    preempt_enable();
+</pre>
+
+释放整个skiplist的逻辑要更加复杂一些，主要是除了要释放数据之外，还要释放sl_leaf，这部分涉及到了还未最终确定的API细节，不太详述了，相信以后还有机会介绍跳表的。
+
+同样，现在的性能结果也不是很完整，也只是能说明目前的进展情况。在有些场景下，跳表远远优于红黑树，但有些场景又落后不少。这样的结果只能说明跳表的设计实现还需要做不少工作，详解这些数据意义不大了～
+
+==The multiqueue block layer==
+*https://lwn.net/Articles/552904/
+
+目前，Linux块设备驱动模型，仍然是按照《Linux设备驱动》书中所介绍的两种模式：一个是request接口，一个是make request接口。前者更易用，但因为内核只能为每个设备维护一个队列并且是用spinlock保护的，所以在高性能设备上这个单队列设计已经成为了一个越来越显著的瓶颈；而后者则由驱动程序自己维护队列，虽然这个接口最初并不是为高性能设备驱动考虑的，但驱动确实可以使用这个接口达到更强大的并发性，但这也意味着内核在管理块请求队列时的其它功能也需要在驱动中重新实现一遍。
+
+而Jens Axboe和Shaohua Li则是通过在块层添加第三种模式的API解决掉目前的两难境地：将单一的请求队列分成数个独立队列：
+#队列按per-CPU／per-node方式组织，CPU每次提交I/O操作只与自己的队列打交道，不与其它处理器竞争同一个队列，因此这大大降低了队列锁的冲突。
+#硬件的一个或者多个“分发队列（dispatch queues）”只是简单地缓冲驱动程序的I/O请求。
+
+以上设计是出于这样的考虑，对I/O请求的重排序对于高速存储设备并没有太大的性能收益。不过，合并仍然是非常有意义的事情，但是因为顺序的I/O请求往往都来自于同一个任务，所以，per-CPU/per-node的队列分割也不会对请求的合并造成明显的负面影响。在支持多队列的设备上，整个I/O请求从发起到完成很可能只会在同一个处理器上进行，这样就充分利用了数据的局部性，从而提高了性能。当然，也可以在软件队列上添加例如限制带宽、公平性保证等机制。
+
+这个功能对驱动程序的接口也相对简单，驱动只需要提供实现一个queue_rq()函数，在I/O完成时再通知一下内核即可，Jens的代码仓库中还有一个示例。虽然整套接口对之前的接口完全没有影响，但Jens仍然计划着将以前的驱动都迁移到新接口上。无论怎么说，这个功能要合并到内核上至少也会在3.12了（很可能哦），那时Linux的块子系统多少有些咸鱼翻身的意思啦，嘿嘿。
+
+==Toward reliable user-space OOM handling==
+*https://lwn.net/Articles/552789/
+
+目前，Userspace OOM killer的最大用户恐怕就是Google了，因为试图在一台机器试图容纳更多的内部用户，此时，内存的超载将变得非常常见。因为一个memcg内的OOM并不会造成系统上全局的负面影响，所以，memcg内OOM交由用户空间处理其实是有合理的动机的。
+
+一个简单方案是设置一个专门的特权进程负责处理系统内所有memcg的OOM，例如，它可以增大某个memcg的上限、将进程在memcg间移动或者杀死进程等。但Google的做法略有不同，他们希望memcg内的进程自行处理自己的OOM事件，但这个细微不同却隐含着不少陷阱。
+
+最明显的一个，处理OOM事件的进程本身也可能要分配更多内存，而当前memcg已经处于OOM状态了，内存不可能分配成功，它也会把自己阻塞起来等待OOM结束。用mlock()也不能完全解决这个问题，因为我们是无法预期进程会在哪些地方分配内核内存的，甚至读个procfs的文件就玩完了。另一个问题是发生OOM时，内存管理有关的锁已经被相关进程持有了，用户空间的OOM killer如果也试图直接或者间接尝试持有这些锁，就出现死锁了。以上这些原因都导致用户空间的OOM killer很难做到完全可靠，Google的一个临时方案是设置用户空间OOM killer的执行超时上限，如果超时就回退到内核OOM killer的功能上，但这个补丁并没有为主流社区所接受，workaround是不行嘀。
+
+那么，有没有更多的方案呢？必须有啊！虽然讨论还没有结束，但事情已经越来越明朗了。用户空间OOM killer的内存分配失败问题。Johannes Weiner认为，如果分配不到就不要阻塞这种进程了，直接返回个ENOMEM好了；而触发OOM的进程在等待OOM事件结束之前，需要先把相关的锁释放掉，这也就解决上面所说的第二种情况中的死锁问题；但如果OOM killer进程自己也发生page fault了呢？Johannes Weiner的点子是，进程首先将标记成一个OOM killer，这样内核在处理它的page fault时就不再启动用户空间OOM killer的功能，直接进入默认的内核OOM功能逻辑。Michal Hocko非常认可Johannes的观点，同时建议再设置用户空间负责监测所有用户空间OOM killer的处理时间，如果超时就启动内核的OOM killer。
+
+听上去这些观点挺靠谱的哈，但讨论仍然没有结束，《黑猫警长》的片尾一般是什么来着？“请看下集”
+
+==Plans for hot adding and removing memory==
+*https://lwn.net/Articles/553199/
+
+在内存的hotplug功能中，添加新内存条比较简单，处理起来分成两步：首先通知内核有新内存了，然后让这些内存进入在线状态（online），然后系统就可以正常使用它们了。去掉内存条则更加复杂，如果内存条内只有page cache和匿名内存的话，还比较简单，因为这些内存是所谓的movable的，但像内核内存就不一样了。
+
+Yasuaki Ishimatsu正在这个方向上做工作，他认为解决这个困难有两个思路：一个让内核内存也成为可移动的，第二个修改内核内存的寻址方法（在现在的内核中虚实地址间的偏移是固定的）。他个人倾向于第一个方案，但首先会先按第二个方案做，因为这可以利用内核中一些现有功能，例如ZONE_MOVABLE。他正在实现一个新的引导选项movablecore=acpi，这个选项的功能使用ACPI静态资源亲和性表（Static Resource Affinity Table，SRAT）中的内存信息自动选择哪些NUMA结点是movable的。之前的movablecore参数是可以指定movable内存大小，但这些内存可能散布于各个NUMA结点之间。此外，管理员也可以使用sysfs中的内存状态文件也可以让内存成为movable的。
+此外，还需要处理好vmalloc()分配的内存移动问题。
+
+能够做到任意的内存添加当然是大功一件，但解决方案却不是显而易见的，还需要更多的人参乎进来。
+
+==Per-CPU reference counts==
+*https://lwn.net/Articles/557478/
+
+并发编程中让人爽得天昏地暗的机制是什么？原子操作啊！但久久近观之后你又必然会发现“唯原子操作与bug难养也”，想避之而唯恐不及。但仍然有些地方没法直接摆脱原子操作的魔掌，一个典型例子就是引用计数，咋整？
+
+3.11内核中，Kent Overstreet设计了一种称为per-CPU引用计数机制来救民于水火之中。它的原理很简单，将一个引用计数器分解成per-cpu变量（对应每个CPU上都有一个这样的变量），它的API如下：
+<pre>
+    #include <linux/percpu-refcount.h>
+    typedef void (percpu_ref_release)(struct percpu_ref *);
+
+    int percpu_ref_init(struct percpu_ref *ref, percpu_ref_release *release);
+    void percpu_ref_get(struct percpu_ref *ref);
+    void percpu_ref_put(struct percpu_ref *ref);
+    void percpu_ref_kill(struct percpu_ref *ref);
+</pre>
+
+init/get/put，这三个API的功能可以说是一目了然的。percpu_ref_release()是用来处理引用计数到零时执行回收动作的回调函数。kill API则需要些解释：在per-CPU接口中get操作就是个普通的加操作，但put就没有那么简单，因为它需要检查每个CPU上的引用计数是否归零了，如果都归零了，就必须启动回收动作。但这个扫描操作非常昂贵，怎么办呢？其实，只要“初始引用计数”还在的话，就完全没有必要进行这个扫描，所以，如果那个调用了init API的线程要回收掉这个对象的话，就可以使用kill API告知内核“初始引用计数”已经不在了，之后的put操作就会老老实实地提供扫描服务了。
+
+推狡猾了，也。
+
+==Supporting KVM on the ARM architecture==
+*https://lwn.net/Articles/557132/
+
+'''再次感谢陈鲍孜贡献的这篇文章，粉他请加微博，哈哈：http://weibo.com/chenbaozi'''
+
+KVM从Linux 3.9开始对ARM体系结构进行支持。7月3日，Linus又合并了ARM64下的KVM代码。至此，KVM已经支持了包括i386、x86/64、PowerPC、s390、ARM、ARM64在内的体系结构。相比其他体系结构，KVM对ARM的支持并不是简单的重复实现，这主要是由于ARM拥有相对其他处理器更加特殊的硬件虚拟化扩展特性。
+
+从ARMv7-A架构开始，ARM处理器开始支持硬件级的虚拟化技术。虚拟化扩展在ARMv7-A架构中是作为“IMPLEMENTATION DEFINED”选项被提出来的，因此并不是所有的ARMv7-A架构的处理器都提供硬件虚拟化的支持。在支持虚拟化扩展的ARMv7处理器上，处理器提供了Secure和Non-Secure两种状态，每种状态拥有各自独立的页表和中断向量集合。Hypervisor运行在Non-Secure状态PL2特权级下的Hyp模式，负责管理客户操作系统。客户操作系统运行在Non-Secure状态下的PL1与PL0特权级，客户操作系统中的应用程序则通常运行在PL0特权级。目前，支持硬件虚拟化的ARMv7架构有Cortex-A15和Cortex-A7两个系列的处理器，市面上可购买到的SoC有Samsung Exynos5、TI OMAP5（Cortex-A15）和Allwinner A20/A31（Cortex-A7）。
+
+[[file:kvm-arm-1.png]]
+
+2011年11月，ARM公司发布了新一代处理器架构ARMv8的部分技术细节。这是ARM公司的首款支持64位指令集的处理器架构。之前的ARM处理器的PL1特权级包含了SVC、FIQ、IRQ、Abort、 Undef以及System六个不同的模式，每个模式都拥有独立栈空间和寄存器子集。ARMv8简化了处理器的模式，在AArch64执行状态中取消了模式的区别，仅使用特权异常级区分处理器的状态。AArch32执行状态则继续保持向前兼容。相应的，ARMv8-A架构继承了ARMv7-A中对虚拟化扩展的支持。
+
+{| cellspacing="1" cellpadding="1" border="2"
+|-
+! bgcolor="#cccccc" scope="col" | <br> 
+! bgcolor="#cccccc" scope="col" | ARMv7-A<br> 
+! bgcolor="#cccccc" scope="col" | ARMv8-A<br> 
+|-
+| Processor mode
+|PL0/1/2/3 + mode
+|PL1/2/3/4, EL0/1/2/3, no mode
+|-
+|Execution state
+|None (equivalent to V8 AArch32)
+|AArch32 or AArch64
+|-
+|Program status register
+|CPSR
+|PSTATE
+|-
+|Vector table
+|Separate for kernel, hyp, secure-privilege, mon
+|Separate for EL1/2/3
+|-
+|Vector table
+|All tables have 'save' 8 entries
+|Each table has 4-block, 16-entry; has method to choose which block to use
+|-
+|LPAE
+|32-bit VA to 40-bit PA
+|48/49-bit VA to up to 48-bit PA
+|-
+|Exception type
+|Asynchronous abort
+|SystemError
+|-
+|Exception type
+|SVC, HVC, Undef, sync, Abort, alignment abort
+|Synchronous
+|-
+|Register mapping
+|
+*SPSR_svc
+*SPSR_hyp
+*ELR_hyp
+*HCR
+|
+*SPSR_EL1
+*SPSR_EL2
+*ELR_EL2
+*HCR_EL2 for AArch64;
+*added HCR2 for AArch32
+|-
+|Register available only at AArch32
+|SPSR_abt, SPSR_und, SPSR_irq, SPSR_fiq
+|Available at AArch32; State is retained if EL1 using AArch64, but inaccessible during AArch64 execution
+|-
+|}
+
+x86处理器支持硬件虚拟化时在原有处理器模式下提供了一个正交的root/non-root概念。当运行在root状态时，x86处理器便可以获得控制管理VM额外能力，同时内核可以不做修改的同时运行在root与non-root状态下。在x86下，当VM陷入到Hypervisor时，处理器状态将从non-root切换到root，但仍然处于原先的处理器模式中。而在带有虚拟化扩展支持的ARM处理器中，当VM陷入到Hypervisor时，处理器将运行模式切换到HYP模式下（在ARMv8中为EL2）。
+
+HYP模式下，虚拟机监控器可以截获来自在SVC或USR模式下由于敏感操作产生的异常，并进行相应的处理。该模式允许虚拟机监控器通过管理特定的影子寄存器（shadow register）来完成对客户操作系统抽象底层真实硬件的功能。同时，HYP模式可对Stage-2的页表转换进行控制管理。当ARM处理器启用HYP模式时，虚实地址的转换将经过两个阶段：第一阶段，MMU通过客户操作系统维护的页表将虚拟地址（Virtual Address）转化为物理地址（Intermediate Physical Address）；第二阶段，MMU通过Hypervisor维护的Stage-2页表将物理地址（Intermediate Physical Address）转换为机器地址（Physical Address）。
+
+ARM为Hypervisor提供单独的处理器模式的机制很适合类似Xen这种纯粹的不重用操作系统内核代码的虚拟机监控器的设计，但给像KVM设计类型的虚拟机监控器实现带来了挑战。因为，KVM需要在SVC模式下重用大量的内核代码来完成虚拟机的内存管理、虚拟机调度等功能，而一些虚拟机监控器的操作又必须在HYP下完成。从逻辑上看，一种方案是重写整个内核，使之全部运行在HYP模式。显然，这个方案不可能。因为，这样一来重新实现的内核就不能在没有虚拟化支持的ARM处理器上运行了。另外，这种只能在HYP模式运行的内核也不能当客户操作系统使用。另一种逻辑上的方案是支持一个完整的即可以在HYP模式又可以在SVC模式下的内核，而这样一来又可能会带来关键路径的性能下降，同时HYP模式下和SVC模式下不同的页表管理也使得该方案行不通。于是，KVM/ARM开发者想到了一个主意，在内核中分开执行在不同模式下的代码，而且尽量降低运行在HYP模式下的代码量。于此同时，KVM/ARM将HYP模式下需要管理的页表所在的物理地址映射到SVC模式下，这样就可以利用原有的内核代码对Stage-2转换所用到的页表进行管理了。最终，在HYP模式下运行的代码被限制在了几百条指令的规模内，并被独立实现在arch/arm/kvm/interrupts.S和arch/arm/kvm/interrupts_head.S两个文件中。
+
+当KVM/ARM运行客户操作系统时，它将使能Stage-2地址转换以隔离客户操作系统之间的地址空间。处理器将在客户操作系统所在的模式中运行，直到发生硬件异常陷入HYP模式。触发陷入HYP模式的异常包括：1、硬件中断；2、Stage-2缺页异常；3、敏感操作。当这些异常发生时，KVM/ARM首先进入HYP模式下的代码路径，记录下异常产生原因后迅速返回Host操作系统的SVC模式进入后续的处理阶段。然后，KVM/ARM将检查产生异常的原因，根据原因执行相关的模拟或者资源分配。
+
+为了能够使得KVM/ARM正常运行，Boot loader将系统控制权交给内核时需要使处理器处在HYP模式。如果想在现有的Cortex-A15开发板上使用KVM/ARM，一定要确认一下Boot loader是否满足这个要求。
+
+接下来，KVM/ARM在实现上个比较有趣的挑战。由于大部分的ARM内核都是以压缩文件的形式被加载的，这就导致在执行正常的内核初始化前需要将文件解压缩。这部分工作是由内核文件中一个未被压缩的“decompressor”代码完成的。而decompressor工作时需要打开MMU以便能够使用处理器的高速缓存，这就意味着该段代码需要在SVC模式下运行。因为如果在HYP模式下运行的话，需要启用LPAE页表机制，其引入的实现复杂度是decompressor代码所不想见到的。所以，KVM/ARM的设计者在此处使用了一个小技巧，即在进入decompressor代码前见安装一个简单的HYP stub，实际上就是一个功能即为简单的异常向量以及可以跳转回HYP模式的异常处理函数。安装完stub后，内核便切换到SVC模式执行decompressor代码。当decompressor完成任务后，通过stub切回HYP模式。
+
+[[file:kvm-arm2.png]]
+
+除了增加HYP模式支持虚拟化以外，ARM还引入了对定时器和中断控制器的虚拟化支持。
+
+传统上，定时器操作会通过MMIO映射到相应的硬件设备上。在没有定时器虚拟化支持的情况下，客户操作系统对映射区域进行操作会引发异常，并陷入到QEMU进行模拟，这就会导致处理器模式的切换。为了降低这方面的开销，ARMv7将与定时器相关的计数器和定时操作作为核心体系结构的一部分，这样读取定时器计数器数值或者对定时器进行编程就从读写MMIO映射地址变成了读写协处理器上的寄存器。同时，ARMv7上的通用定时器提供了physical和virtual两套寄存器，分别提供给Hypervisor和VM使用。
+
+同样的，ARM还提供了中断控制器的虚拟化支持。中断控制器提供了物理CPU和虚拟CPU两个接口。物理CPU接口由Hypervisor使用，用于管理真实的物理中断和异常。虚拟CPU接口由客户操作系统使用处理虚拟中断。由于虚拟CPU接口的存在，客户操作系统不必通过异常陷入到Hypervisor中完成中断响应，而是直接对响应的虚拟接口进行操作。在这种情况下，完成一次外部中断处理的过程为：
+
+# 外部中断到达中断控制器
+# 中断控制器发出一个物理IRQ到相应的CPU
+# CPU切换到HYP（或EL2）模式，Hypverisor从物理CPU接口读取中断状态
+# Hypervisor向中断控制器的注册一个对应虚拟IRQ
+# 中断控制器根据Hypervisor注册内容发出相应的vIRQ信号到相应的CPU
+# 处理器模式从HYP（或EL2）模式返回到客户操作系统
+# CPU响应该vIRQ，客户操作系统通过虚拟CPU接口完成中断处理。
+
+对于虚拟化系统来说，开发者最关心的是其之上的性能折损。令人欣喜的是，各种测试表明KVM/ARM在平衡的负载用例下的性能折损可控制在10%以内，纯CPU计算负载下虚拟机的性能几乎和Native性能一致。在某些负载测试下，例如Apache和MySQL，ARM体系结构上的KVM性能折损率甚至比x86平台还要低。这和ARM处理器硬件体系结构的虚拟化支持是分不开的。
+
+参考材料：
+#ARM Architecture Reference Manual, ARMv7-A and ARMv7-R edition
+#ARM Architecture Reference Manual, ARMv8
+
+==Polling block drivers==
+*https://lwn.net/Articles/556244/
+
+上次我们介绍过网络子系统上的低延迟优化了，[[内核月报2013-05#Low-latency_ethernet_device_polling|直接用系统调用去poll网卡]]，相同的优化也出现在块设备驱动了！
+
+这个补丁在struct backing_dev_info上增加一个新的驱动程序回调函数：
+<pre>
+    int (*io_poll)(struct backing_dev_info *bdi);
+</pre>
+Matthew Wilcox的这个补丁算不上复杂，进程只在要去休眠前才去poll块设备，Matthew的意图是避免在进程还有事情做的时候就去poll。但如果进程是要阻塞在当前的I/O结果上时是直接去poll的。poll的结束条件也比较完整，除了得到I/O结果，poll还会因为接收到信号或者有高优先级进程抢占而结束，当然还有时间片限制。
+
+Linus开始时不太同意这个方案，但Jens说服了他，而且Jens还要求这个poll功能最好是一个per-task级别的，即使是在对延迟很敏感的场合，也不是所有应用都需要poll的。虽然这个补丁离合并还有些距离，但据Matthew在一个NVMe设备上测试，I/O延迟从约8.0µs降低到了约5.5µs，的确很可观。
+
+Linux和SSD之类设备之间的大战，刚刚拉开帷幕。
+
+=其他有趣材料=
+*GCC 4.8.1 released http://gcc.gnu.org/gcc-4.8/changes.html
+*Red Hat discloses RHEL roadmap http://searchdatacenter.techtarget.com/news/2240185580/Red-Hat-discloses-RHEL-roadmap
+*Merging lock elision into glibc https://lwn.net/Articles/557222/
+*30 Linux Kernel Developer Work Spaces in 30 Weeks
+**https://www.linux.com/news/special-feature/linux-developers/722958-30-linux-kernel-developer-workspaces-in-30-weeks-shuah-kha
+**http://www.linux.com/news/special-feature/linux-developers/722040-30-linux-kernel-developer-workspaces-in-30-weeks-steve-rostedt
+*IBM to bring Linux KVM virtualization to its Power server line http://www.zdnet.com/ibm-to-bring-linux-kvm-virtualization-to-its-power-server-line-7000016755/
+*Citrix Takes XenServer Open Source http://www.serverwatch.com/server-news/citrix-takes-xenserver-open-source.html

@@ -1,0 +1,159 @@
+= RHEL5  =
+
+kernel-2.6.18-194.26.1发布，以下我是挑选出来的部分changelog，与我们可能关系比较大的加以标红。 
+
+*<span style="color: rgb(255, 0, 0);">[fs] nfs: wait for close before silly-renaming (Jeff Layton) [642628 565974]</span>
+*[fs] nfs: fix regression in NFS Direct I/O path (Steve Dickson) [647601 647297] 
+*[fs] nfsv4: fix bug when server returns NFS4ERR_RESOURCE (Steve Dickson) [628889 620502] 
+*[fs] nfsv4: ensure lockowners are labelled correctly (Steve Dickson) [628889 620502] 
+*[fs] nfsv4: add support for RELEASE_LOCKOWNER operation (Steve Dickson) [628889 620502] 
+*[fs] nfsv4: clean up for lockowner XDR encoding (Steve Dickson) [628889 620502] 
+*[fs] nfsv4: ensure we track lock state in r/w requests (Steve Dickson) [628889 620502] 
+*<span style="color: rgb(255, 0, 0);">[fs] aio: fix cleanup in io_submit_one (Jeff Moyer) [631720 631721] {CVE-2010-3066}</span>
+*<span style="color: rgb(255, 0, 0);"> [fs] aio: check for multiplication overflow in io_submit (Jeff Moyer) [629448 629449] {CVE-2010-3067}</span>
+*[fs] xfs: fix speculative allocation beyond eof (Dave Chinner) [643571 638753] 
+*[fs] xfs: prevent reading uninitialized stack memory (Dave Chinner) [630806 630807] {CVE-2010-3078} 
+*[fs] dlm: fix try 1cb failure, part 2 (Abhijith Das) [639073 504188] 
+*[fs] dlm: no node callback when try 1cb lock req fails (David Teigland) [639073 504188]
+*<span style="color: rgb(255, 0, 0);">[time] implement fine grained accounting for PM timer (Ulrich Obergfell) [637069 586285]</span>
+*<span style="color: rgb(255, 0, 0);"> [time] initialize tick_nsec based on kernel parameters (Ulrich Obergfell) [637069 586285]</span>
+*<span style="color: rgb(255, 0, 0);"> [time] introduce 'pmtimer_fine_grained' kernel parameter (Ulrich Obergfell) [637069 586285]</span>
+*[scsi] fix disk spinup for shorter path restore times (Rob Evers) [634977 608109] 
+*[scsi] megaraid_sas: fix physical disk handling (Tomas Henzl) [619365 564249] 
+*[scsi] lpfc: fix ioctl crash in lpfc_nlp_put (Rob Evers) [637727 625841]
+*<span style="color: rgb(255, 0, 0);">[misc] fix race in pid generation causing immediate reuse (Dave Anderson) [638866 634850]</span>
+*[misc] futex: replace LOCK_PREFIX in futex.h (Peter Zijlstra) [633175 633176]{CVE-2010-3086}
+*[net] qla3xxx: fix oops on too-long netdev priv structure (Neil Horman) [637206 620508] 
+*<span style="color: rgb(255, 0, 0);"> [net] ipv4: fix buffer overflow in icmpmsg_put (Frantisek Hrbata) [634976 601391]</span>
+*[net] sched: fix info leak in traffic policing (Neil Horman) [636391 636392] {CVE-2010-3477} 
+*<span style="color: rgb(255, 0, 0);">[net] bonding: correctly process non-linear skbs (Andy Gospodarek) [644822 619070]</span>
+*<span style="color: rgb(255, 0, 0);"> [net] bonding: fix IGMP report on slave during failover (Flavio Leitner) [640973 637764]</span>
+*<span style="color: rgb(255, 0, 0);"> [net] bonding: fix ALB mode to balance traffic on VLANs (Andy Gospodarek) [630540 578531]</span>
+*[md] dm: fix deadlock with fsync vs. resize in lvm (Mikulas Patocka) [632255 624068] 
+*[virt] xen: fix xennet driver to not corrupt data (Neil Horman) [637220 630129] 
+*[pnp] ignore both UNSET and DISABLED ioresources (Prarit Bhargava) [629861 560540] 
+*[pnp] reserve system board iomem and ioport resources (Prarit Bhargava) [629861 560540]
+
+= RHEL6 =
+
+正式发布了:http://www.redhat.com/about/news/prarchive/2010/new-standard.html
+
+可以从这里下载：http://kernel.corp.aliyk.com/akt/downloads/iso/rhel-server-6.0-x86_64-dvd.iso
+
+从内核补丁上看，这个内核虽然版本号是2.6.32-44.2，但一个简单的grep显示它至少含有另三个版本的血统：2.6.33、2.6.34、2.6.35。
+
+统计一下，可以看出这个内核与2.6.32　vanilla的具体区别：
+{| cellspacing="1" cellpadding="1" border="2"
+|-
+!  bgcolor="#cccccc" scope="col" | 代码目录<br> 
+!  bgcolor="#cccccc" scope="col" | 增加代码行<br> 
+|-
+| drivers/
+| 264186
+|-
+| drivers/net
+| 53482
+|-
+| drivers/core
+| 658
+|-
+| drivers/pci
+| 998
+|-
+| lib/
+| 474
+|-
+| arch/x86/
+| 20380
+|-
+| net/
+| 8733
+|-
+| net/core/
+| 658
+|-
+| net/ipv4/
+| 267
+|-
+| fs/
+| 43750
+|-
+| mm/
+| 11181
+|-
+| block/
+| 4856
+|-
+| virt/
+| 932
+|-
+| include/
+| 16310
+|-
+| kernel/
+| 16610
+|-
+| 其他（含sound/）
+| 114351
+|-
+| 合计
+| 501763
+|-
+|}
+
+*drivers的变动最大，符合预期，这个列表比较机械。网络子系统变动很小，有些出乎意料。
+*kernel&mm的变动也不小，我们主要关注这两个。
+==kernel==
+以下是修改摘要，不包括bugfix
+*ExecShield支持
+*utrace支持
+*NMI超时检查功能
+*/proc/irq下导出irq desc信息
+*kdump/kexec功能的完善，参数调整
+*coredump文件增强
+*增强资源控制(子资源／分配资源行为调整)
+*任务调度：增加一些配置选项／性能增强／更多的统计信息等，有一个修正据说可以提高pgsql 8%的性能
+*更多的perf事件。
+*ptrace功能增强
+
+==mm==
+*针对RAID的readahead优化
+*增加tracepoints
+*在分配hugepage时考虑NUMA因素
+*增加参数控制内存的“压缩／回收”比例
+*memory compaction支持，增加proc/sys开关
+*一些的优化／代码清理／注释
+*transparent hugepage支持＋默认配置调整
+*启用direct page defrag
+*引入khugepaged
+*memcg增强
+*slab的memory hotplug支持
+*backport perf eventcount支持
+
+==misc==
+*这是一个内核开发者精益求精的典型例子(string: factorize skip_spaces and export it to be generally available) : kernel-add-skip_spaces-implementation.patch
+
+= Upstream =
+
+*由于２０１０内核峰会的原因，2.6.37的合并窗口提前关闭，但变更并不算少。主要是内核的核心部分已经不再需要BKL(e the Big Kernel Lock)，合并了一部分Xen代码，详见 http://www.h-online.com/open/news/item/Main-development-phase-for-Linux-kernel-2-6-37-concluded-1128772.html 
+
+*感谢雕梁兄，推荐阅读这里的Slides，Linux Kernel Developers'Netconf 2010，记录了近期内网络子系统的动向： http://vger.kernel.org/netconf2010.html 
+
+*这个补丁最近炒得很火，虽然与我们关系不大，但也可以看看: http://www.phoronix.com/scan.php?page=article&amp;item=linux_2637_video&amp;num=2
+
+= Other =
+
+*这里有个不错的内核历史回顾：http://www.linuxeden.com/html/news/20101105/105376.html
+*又一篇介绍2.6.36的文章　http://www.linuxuser.co.uk/opinion/the-kernel-column-94-by-jon-masters/ 
+*ZFS For Linux有可以下载的版本了，这可不是fuse-zfs哦，同时GRUB也有补丁支持ZFS了。 http://www.phoronix.com/scan.php?page=news_item&amp;px=ODgyNA
+*这个系列文章介绍NTFS，质量不错：http://www.osnews.com/story/24076/NTFS_A_File_System_with_Integrity_and_Complexity
+*LWN上还有几砣写Unix kernel design pattern的文章，值得一看。
+
+= net/ipv4 changelog 2010 =
+
+*11.26 修复一个在accept()出来的连接上，端口继承／bind()两者引用计数操作不对称的bug。 
+*11.22 严格将net.ipv4.tcp_adv_win_scale限制于32以下。否则，可能导致一个CPU lockup 
+*11.12 解掉tcp_v4_err()一个在无锁条件下强行修改ＴＣＰ状态的regression 
+*11.10 增大最小ＭＳＳ，否则，可能在tcp_select_initial_window()出现divide by zero异常。 
+*11.09 将sysctl_tcp_mem修改为long类型，避免在大内存机器（16TB at least）上溢出。 
+*另外几个小bugfix，比如之前引入RCU时导致的几个小错误，小的内存泄漏等。

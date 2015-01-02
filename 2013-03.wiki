@@ -1,0 +1,160 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.3.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.1.1.el5.src.rpm
+===变更===
+====重要变更====
+====[[kernel-2.6.18-348.3.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.2.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.el6.src.rpm
+===变更===
+====重要变更====
+====[[kernel-2.6.32-358.2.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.9-rc4发布
+
+==材料来源==
+*Kernelnewbies.org
+*LWN
+**https://lwn.net/Articles/539179/
+**https://lwn.net/Articles/539460/
+**https://lwn.net/Articles/540994/
+*H-online
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-9-part-1-Filesystems-and-storage-1831197.html
+*Phoronix.com
+
+=文章摘要=
+==Simplifying RCU==
+*https://lwn.net/Articles/541037/
+
+RCU在Linux内核里针对“读多写少数据“的一种同步机制，兼具高性能和高伸缩性的优点，但它的复杂性也不是盖的，所以，简化就开始啦：
+
+RCU复杂的源于多个方面，其中之一是内核目前包括四种以上RCU实现，这个统计还不包括三种特殊目的的RCU变体（sleepable RCU、 RCU-bh和RCU-sched）。在这四种基本实现中，使用哪个取决于内核的SMP和PREEMPT配置：
+
+#!SMP && !PREEMPT: TINY_RCU　适用于只有很少内存资源（几十MB）的嵌入式环境里。
+#!SMP && PREEMPT: TINY_PREEMPT_RCU　适用于只有有限内存资源的deep sub-milliseconds（我理解，是“几个毫秒”的意思）实时系统里。
+#SMP && !PREEMPT: TREE_RCU　适用于高性能和高伸缩性服务器系统，并且可以接受毫秒级响应时间。
+#SMP && PREEMPT: TREE_PREEMPT_RCU　适用于高性能和高伸缩性服务器系统，同时要求deep sub-milliseconds的响应时间。
+
+存在这么多种配置是源于Linux需要覆盖许多硬件配置和工作负载，虽然TINY_RCU、TREE_RCU和TREE_PREEMPT_RCU各自有自己的应用场景，但TINY_PREEMPT_RCU的memory footprint并不比TREE_PREEMPT_RCU有明显改进，特别地，PREEMPT本身也会增大内核的memory footprint——所有preempt_disable()和preempt_enable()调用都会生成真正的代码。
+
+以下是x86_64上的对比：
+
+*TREE_PREEMPT_RCU
+<pre>
+   text    data     bss     dec     hex filename
+   1541     385       0    1926     786 /tmp/b/kernel/rcupdate.o
+  18060    2787      24   20871    5187 /tmp/b/kernel/rcutree.o
+</pre>
+*TINY_PREEMPT_RCU
+<pre>
+   text    data     bss     dec     hex filename
+   1205     337       0    1542     606 /tmp/b/kernel/rcupdate.o
+   3499     212       8    3719     e87 /tmp/b/kernel/rcutiny.o
+</pre>
+*TINY_RCU
+<pre>
+   text    data     bss     dec     hex filename
+    963     337       0    1300     514 /tmp/b/kernel/rcupdate.o
+   1869      90       0    1959     7a7 /tmp/b/kernel/rcutiny.o
+</pre>
+
+可见TINY_PREEMPT_RCU的优势并不明显——结论：如果没有异议，TINT_PREEMPT_RCU将被在3.11中被去掉了。
+
+==Namespaces in operation, part 6: more on user namespaces==
+*https://lwn.net/Articles/540087/
+
+我们在[[内核月报2013-01#Namespaces_in_operation|内核月报2013-01]]中介绍过一部分namespace的内容，本文是这个系列的继续，介绍了user namespace。
+
+和其他namespace类似，每个进程都和一个具体的user namespace相关联，用fork()/clone()的CLONE_NEWUSER标志可以为新任务创建新user namespace，同时也建立了一对父子user namespace关系。用setns()可以让进程进入另一个已经存在的user namespace，但前提是该进程具有目标namespace的CAP_SYS_ADMIN权能（capability），而unshare(CLOSE_NEWUSER)则可以将当前进程切换到一个新user namespace中。
+
+每个进程都有三种权能集合：许可集合、有效集合、继承集合。capabilities(7)手册页详细介绍了这三种集合，这里主要关心有效权能集合。user namespace改变了对有效权能集合的解释——“一个进程在某个user namespace内有某种权能”，其实就是允许这个进程操作该namespace所管理的资源的意思；而一个进程在某个user namespace是否有权能，则取决于该进程是否属于这个namespace以及user namespace的父子关系，具体规则如下：
+
+#如果一个进程属于某个user namespace并且它具有某种有效权能，那么它就可以在这个user namespace中使用这种权能。进程有许多方法可以获取有效权能，最常见地是从可执行文件上得到权能；或者是从调用clone(CLONE_NEWUSER)的父进程，这会自动得到全部权能。
+#如果一个进程在某个user namespace中具有某种权能，则它在其所有子user namespace中也有这个权能。
+#在创建一个user namespace时，内核会将创建进程的EUID作为新user namespace的拥有者。如果一个进程的EUID等于新user namespace的拥有者，并且它在其父user namespace之中，则它在新user namespace中具有所有权能。
+
+见下面例子：
+
+<pre lang=bash>
+  $ id -u
+    1000
+    $ readlink /proc/$$/ns/user       # Obtain ID for initial namespace
+    user:[4026531837]
+    $ ./userns_child_exec -U -M '0 1000 1' -G '0 1000 1' ksh
+    ksh$ echo $$                      # Obtain PID of shell
+    528
+    ksh$ readlink /proc/$$/ns/user    # This shell is in a new namespace
+    user:[4026532318]
+
+    $ readlink /proc/$$/ns/user       # Verify that we are in parent namespace
+    user:[4026531837]
+    $ ./userns_setns_test /proc/528/ns/user
+    parent: readlink("/proc/self/ns/user") ==> user:[4026531837] 
+    parent: setns() succeeded #父进程可以成功进入
+
+    child:  readlink("/proc/self/ns/user") ==> user:[4026532319]
+    child:  setns() failed: Operation not permitted #子进程失败，因为user:[4026532319]与user:[4026532318]不是父子关系，违反规则2
+</pre>
+
+使用clone(NEW_CLONEUSER)创建一个新user namespace时，新进程就在这个新user namespace具有所有权能，但这并不意味着它可以做整个系统级的修改。例如，它是不能挂载另外的文件系统的，因为它仍然在系统的顶级mount namespace里，而它必须在对应这个mount namespace的user namespace中有权能后才可以这样做。同样的检查也应用于像IPC、network、PID和UTS namespaces里。
+
+==The trouble with XXX==
+*https://lwn.net/Articles/542327/
+*https://lwn.net/Articles/543408/
+
+首先是CAP_SYS_RAWIO的问题：Kees Cook提交了一个补丁，他试图通过/dev/cpu/N/msr接口写某个MSR，如果写成功就认为当前处在UEFI安全引导环境内，否则就不在，而成功与失败是通过一个新增的CAP_COMPROMISE_KERNEL权能做到的。之后Peter Anvin响应说这里是否用CAP_SYS_RAWIO就足够了呢？随后关于CAP_SYS_RAWIO的讨论就如涛涛江水，一发不可收拾。我冒昧地总结一下，在刚开始引入CAP_SYS_RAWIO时，它只用于对I/O ports资源的权限检查，而现在的3.9-rc2内核里，它已经被泛化到了４３个源文件里，其语义越来越多，已经不堪重负。无论是使用还是维护都是一个很大的麻烦。也许权能层次化可以解决这个问题，但目前内核还没有这个机制，甚至这个想法本身也需要更深入的思考。这一串讨论揭示了目前的权能设计有粒度过粗的缺点。
+
+第二个trouble是DMA mask。我们知道ISA设备只能访问低24位（16MB）的物理内存，而许多PCI设备也只能访问低32位物理内存。因为内核提供了一套API，对这种限制做了一个通用的抽象，其中一个接口是所谓的DMA mask：它标示出了某个设备可以使用的地址范围。但Russell King发现内核中的有些代码将DMA mask直接转换成了物理页框号。在x86_64上这问题不大，但有些体系结构上，比如ARM，物理内存并不是在从0开始的，麻烦就出现了。遗憾的是，目前还没有很好的解决方案。
+
+==LC-Asia: A big LITTLE MP update==
+*https://lwn.net/Articles/541005/
+
+在2012年初的[[内核月报2012-0102#The_Linaro_Connect_scheduler_minisummit|内核月报]]里，我们提过big.LITTLE处理器，当时介绍的是用在两个非对称处理器间切换的方法使用这种架构，这个办法虽然相对简单，但缺点是任一时刻只能有一半处理器在工作。还有另外一种思路，我们称为big.LITTLE MP：直接让调度器直接感知处理器的运算能力并不对等，并让调度器自己在这些处理器间调度负载。在Linaro Connect Asia会议上，Vincent Guittot和Morten Rasmussen介绍了这个补丁的当前状态和合并计划。
+
+big.LITTLE MP的首个实现只关注于HMP（heterogeneous multiprocessing），这很难勾起其他内核开发者的兴趣；第二个版本则试图对改进整个系统，甚至包括传统的SMP场景。在Linaro git server上这个补丁已经可以提供review了。其实部分补丁我们已经见过了，比如[[内核月报2012-10#Small-task_packing|Small task packing]]和[[内核月报2013-01#Per-entity_load_tracking|Per entity load tracking]]。这套补丁试图构造三条新的调度规则：
+
+#不对“微任务”（small tasks，只花费少量CPU时间的任务）做复杂的调度动作，尽量将它们只局限在慢速处理器上运行。
+#只对长时间运行的任务做负载均衡，跳过微任务。
+#长时间运行的任务最好放在快速处理器上运行。
+
+目前这套补丁还有两个问题需要解决：调度器目前使用CPU capacity的概念（基本上等同于CPU频率），而调度器会依据最大有效CPU capacity做负载均衡，但CPU capacity并不一定常量，而且实时任务还可能“窃取”一部分capacity。另外，还需要保持所谓的“调度不变式”，但因为处理器的计算能力不再相同，所以衡量load也需要做相应的补偿，再考虑到进程优先级差异的话，事情将变得更加复杂，目前还没有清晰的解决方案。最后的问题是，如何测试这个功能，Android环境应该是个不错的测试场景。
+
+==LC-Asia: An Android upstreaming update==
+*https://lwn.net/Articles/542466/
+
+John Stult介绍了Android内核合并到upstream内核的进展情况。
+
+有些功能已经合并到内核中，例如wakelocks，而Rafael Wysocki的opportunistic suspend配合用户空间模拟库的修改后也做好了合并准备。John的monotonic event timestamp补丁也完成了合并，方法是使用ioctl()以避免破坏现有ABI。目前还有大量功能还处在staging tree中，包括binder、ashmem、logger、low-memory killer、alarm device, gadget device和定时GPIO功能。sync驱动也在3.10中进入了staging tree。John称，目前的upstream内核已经是一个"just works"的Android内核了。
+
+但这并不意味着合并工作已经结束，仍然还有一些补丁需要大量工作才能合并到upstream。例如FIQ debugger，与kdb debugger集成已经完成，但开发者很难腾出时间做系统的review。key-reset驱动部分合并到了3.9内核，但还需要做许多工作。low-memory killer计划与mempressure control group集成并使用low-memory通知接口，开发者希望可以尽快合并。Ashmem用volatile ranges方法重新实现了，但在主要方向上的讨论仍然没有得到统一。 ION内存分配器还完全没有做好合并的准备，它与CMA分配器和DMA buffer共享机制有很多重复代码，而将所有这些东西集成到一起是个挑战。
+
+目前的交互式CPU频率调整驱动被调度器开发者拒绝了，要正确支持这个功能，需要对调度系统做可观的修改。netfilter修改已经提交，但仍然需要一些清理。而paranoid网络部分则并不适合合并，也许正确的方法是在Android上使用network namespaces功能，但这需要对Android代码做不少修改，现在还不确定这个变化会不会发生。alarm设备代码准备集成到upstream内核的timerfd子系统里，多数工作已经完成，但要求Android系统接口有所变化，这拖慢了进度。嵌入式trace驱动目前处于无人维护的状态，目前希望使用CCG ("configurable composite gadget")替换掉Android gadget驱动，但CCG还不能提供替换所需的全部功能，并且它也处于无人维护的状态。虽然现在看来把blinder和logger移出staging tree的时机已经成熟，但这两个部分比较复杂还需要花些时间。希望未来内核能够支持类似于D-Bus的通信机制，这也有助于内核提供类似binder的功能。
+
+长远地看，sync驱动、ION分配器、交互式CPU频率驱动都还有比较长的路要走。
+
+=其他有趣材料=
+#Stupid RCU Tricks: Read-Side Ordering Constraints http://paulmck.livejournal.com/34611.html
+#GCC 4.8发布　http://gcc.gnu.org/gcc-4.8/changes.html
+#ZFS 6.1 for Linux https://groups.google.com/a/zfsonlinux.org/forum/?fromgroups=#!topic/zfs-announce/ZXADhyOwFfA
+#IPv6: how and why it enables Internet evolution http://dougvitale.wordpress.com/2013/03/28/ipv6-how-and-why-it-enables-internet-evolution/
+#Big Switch Shines a Switch Light on Open Source OpenFlow Switching　http://www.enterprisenetworkingplanet.com/netsp/big-switch-shines-a-switch-light-on-open-source-openflow-switching.html
+#Linux processes explained – Part1 http://mylinuxbook.com/linux-processes-part1/#
+#Amazon Cloud Storage Clone Goes Open Source http://www.wired.com/wiredenterprise/2013/03/riakcs-open-source/
+#A Comprehensive Guide To Linux touch Command http://mylinuxbook.com/linux-touch-command/
+#UUIDs and Linux: Everything you ever need to know http://liquidat.wordpress.com/2013/03/13/uuids-and-linux-everything-you-ever-need-to-know/
+#How to restore deleted files on Linux http://worldofgnome.org/how-to-restore-deleted-files-on-linux/
+#Understanding SELinux http://beginlinux.com/blog/2013/03/understanding-selinux/

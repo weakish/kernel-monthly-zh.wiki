@@ -1,0 +1,204 @@
+=致谢=
+感谢文卿（刘峥）解释ext4上的修改。
+=往期月报=
+[[Monthly Kernel Reports]]
+
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+无更新
+*版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.18.1.el6.src.rpm
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.18.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.16.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-348.18.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.11发布
+==文件系统与存储==
+*open()和openat()系统调用支持O_TMPFILE标志，以支持创建临时文件。“临时文件”创建后在文件系统中是不可见的，而且在关闭时会自动删除掉，有两个典型应用：无冲突的临时数据存储；另一种用法有些复杂：先建立一个临时文件，设置好chmod()/chxattr()等参数后再用flink()之类的系统调用暴露出来（但是flink()被推迟到3.12了）
+*Lustre文件系统的客户端进入staging tree，代码还需要些清理和bugfix才能进入脱离staging状态。
+*NFS：实验性支持NFS 4.2客户端；更细粒度的SELinux label支持，支持文件级label。
+*ext4：优化因为内部维护inode LRU list而可能导致的 spin lock高CPU占有问题，技巧是lazy eval和跳过部分不需要处理的新inode，这个补丁是由俺们组的“刘峥”提交的。
+
+==基础架构==
+*支持wait-wound mutex，详见[[内核月报2013-05#Wait.2Fwound_mutexes|内核月报2013-05]]
+*使用在3.10优化semaphore的类似方法（详见[[内核月报2013-06#.E5.9F.BA.E7.A1.80.E6.9E.B6.E6.9E.84|内核月报2013-06]]）优化 SYSV IPC消息队列，混合了无锁代码路径并缩短了临界区。同时，还实现了单个semaphore级的统计和cache对齐等特性以提高性能和可伸缩性。
+*集成zswap，详见[[内核月报2013-02#The_zswap_compressed_swap_cache|内核月报2013-02]]
+*修复kswapd和页面回收逻辑的bug：有报告称大量复制操作可能会使机器暂时停止响应，或者可能过早启动页面回收，kswapd也可能突然占有大量处理器，我了个去，这些bugs，简直要逆天了。
+*ARM平台上支持huge page和THP，可以支持映射2MB的sections，但不支持64KB huge page。
+*优化sync()性能，避免flusher线程同步等待I/O完成，将等待的逻辑移动到了其它地方，这个改动使得sync()在一个繁忙的文件系统上的性能快了７～８倍。
+*perf支持Intel Haswell处理器，以及AMD新的IOMMU。
+
+==网络==
+*低延迟轮循接口，见[[内核月报2013-05#Low-latency_ethernet_device_polling|内核月报2013-05]]
+*支持不需要RAW套接字的IPv6 ping：即增加一种新的socket“类型”。换句话说，ping6也不需要SETUID了。
+*Open vSwitch：增加GRE支持。
+
+==文章来源==
+*LWN
+**The 3.11 merge window opens https://lwn.net/Articles/557314/
+**3.11 merge window part 2 https://lwn.net/Articles/558126/
+**The 3.11 merge window closes https://lwn.net/Articles/558940/
+*其它
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwODk
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwMTU
+**http://www.linuxjournal.com/content/linux-kernel-news-june-2013
+**http://www.zdnet.com/linux-3-11-linux-for-workgroups-7000018091/
+*Heise online
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-1-Dateisysteme-Storage-1930673.html
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-2-Infrastruktur-1937862.html
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-3-Treiber-und-Netzwerk-1941476.html
+
+=文章摘要=
+==TSO sizing and the FQ scheduler==
+*https://lwn.net/Articles/564978/
+Eric Dumazet继续行走在与bufferbloat战斗的路上。
+===TSO sizing===
+TCP segmentation offload (TSO) 是一种硬件辅助的数据发送技术，使用这种技术，协议栈可以积攒一个TCP flow中的数据，然后将大块数据一起交给网卡，然后由网卡将它们分割到MTU大小的数据包，再逐个加上2/3/4层包头，可谓是减少了不少软件/CPU的负担，不但服务器，普通PC上很多网卡也有这个功能了。
+
+金无足赤，TSO也有一些潜在问题，“积攒大块数据”的做法可能会造成链路在短时间内出现大量报文，即所谓的burst，特别是连接本身速率并不高的情形。这会在传输过程中形成bufferbloat现象，从而导致某些报文的丢失。如果报文能够更稳定的发送，网络整体压力将有所缓解，减少丢包也可以提高吞吐量。
+
+Eric的补丁包括两个部分：
+*首先是限制TSO的单次最大交付数据长度。TCP栈会估算一个TCP flow的发送速率，单次最大交付数据长度限制成这个TCP flow在1ms内能发送的最长数据大小。
+*第二个修改是称为TCP pacing，意图控制TCP栈发送数据的“节奏”，其实也就是最大发送速率了。当前TCP流控协议中通信双方可以协调一次可以发送的最多字节数，但没有携带发送时间的限制，这也会导致burst。TCP pacing的目的就是对TCP栈施加了一些发送时间上的限制。但有意思的是，TCP pacing并没有在TCP栈上实现：原因是这个功能对TCP栈的修改会非常大，Eric将之移动到了tc里面（真是@#$%^&）。
+
+===The FQ scheduler===
+这就是TC中的新调度器FQ的由来了，工作原理倒是相当直接。在tc中设置一个hash table维护每条TCP flow的控制信息。在每次发包时根据实际速率的２倍计算节拍，如果数据需要在下一个节拍里发送就将其入队，然后将这个TCP flow加入到一个以发送时间排序的红黑树中，以便发送时查找。
+
+概念上是简单，实践上则需要顾及许多细节：
+
+*FQ中维护了两个flow链表：new list、old list。新的flow会先放到new list，调度器也会先处理new list，如果这些flow超过了节拍限制，就将其移动到old list中。这个设计是为了照顾短连接：比如HTTP GET或者DNS请求，在这种设计中短连接的流量是不会被其它“大象flow”完全压制掉的。
+*既限制每个flow上的队列长度，又限制FQ的整体内存消耗。
+*有一个为高优先级流量的内部专用队列，以允许它们以线速运行。
+*显然，FQ需要一个“垃圾回收机制”，即便是TCP栈可以告知FQ释放flow控制信息，UDP flow也很难。FQ的做法是为idle flow设置一个最长闲置时间，每次有新flow产生时FQ会扫描红黑树回收到过期的idle flow，这个闲置时间阈值是３秒。
+
+目前关于这两个补丁还没有什么实质的反对意见，但在3.12合并进来的可能有些仓促，也许3.13吧。
+
+==Device namespaces==
+*https://lwn.net/Articles/564854/
+
+我们知道namespace和cgroup是两个独立但又经常一起使用的技术，实际上，越来越多的大型互联网公司都开始使用这两种技术以避免虚拟化的性能开销了，想投身Linux内核开发的人儿们，这是个很好的入口哦。
+
+namespace目前可以隔离的资源已经不少啦：PID、IPC、network等等，但设备这块依然是空白一块。提出隔离这个资源的动机很时髦，来自于移动领域的需求：在类似双卡双待的手机上，在一个物理手机上运行几个虚拟手机，一个办公用，一个私用等等。我们肯定不希望在虚拟私有手机能够访问虚拟办公手机上的设备，怎么整？设备空间，虚了它。
+
+但目前的功能提议还比较初级：
+#增加一个“活动设备空间”的概念，即用户正在与之交互的设备空间。这意味着当前只能有一个活动设备空间，不过，去掉这个限制应该也不是一件难事。
+#当然，在namespace框架下功能入口还是老三样：clone(), setns(), unshare()三个系统调用，但因为clone()系统调用的标志位空间吃紧，同时也为了方便，提议复用CLONE_NEWPID，这怕不是一个长久之计。
+#还需要某种routing机制，例如说，电话铃声响时，应该由哪个设备空间处理呢？这在目前的概念证明原型中是没有答案的。
+
+在某种程度上讲，虚拟化设备空间其实只是将设备号隔离开就好了。对于设备驱动而言，只需要在功能入口上增加个检查，如果当前设备空间不是“活动设备空间”就忽略之，否则进入正常处理，但对于有状态的设备驱动就需要做些复杂的切换操作了。
+
+Laadan和他的Cellrox同事开发了一套基于3.4内核的补丁，在Android模拟器 (goldfish)试验了一下，他们写了很详细的对以上两种驱动需要做的修改，继续努力！
+
+==Cramming more into struct page==
+*https://lwn.net/Articles/565097/
+
+Slab是重要的内核内存分配器，没有之一，随着Linux的内核不断发展，slab已经演化成一个软件层，除了开始时源于Solaris的Slab分配器，还有SLOB和SLUB。“slab”在Slab分配器还有另一层含义：内存对象的连续存储，其实就是一段虚拟地址连续的内存页，上面保存有连续的内存对象。内存对象也有使用上的局部性现象，例如在LWN文章作者Corbet的机器上，他就观察到有28,000个针对ext4 inode的活动slab。这些“元数据”减少了可用内存数量，自然越少越好，但如果以损失代码可读性为代价呢？更进一步地，损失关键代码的可读性，是不是也可取呢？
+
+Joonsoo Kim最后发出了一系列补丁试图将struct slab结构中的数据也挤到struct page中，甚至完全可以去掉struct slab。struct page在内核里可是一个拥挤不堪的地方，社区反复讨论过要增加个标志字段，但每次讨论的结果都是NO。原因是这个数据结构表示的是物理页，每增加一个字节都会在大内存机器上的导致可观的内存开销。struct page上的许多字段已经是压缩过的了，例如，mapping字段根据最低位是否为１判断当前页是否是匿名页，从而对mapping有不同的解释。类似此类的压缩还有不少。Joonsoo Kim的努力包括：观察到内核内存中其实不需要使用mapping，他便将这个字段解释成slab内的第一个空闲对象指针了，类似的技巧文章列举了不少。有兴趣的同学可以作为一个对struct page字段使用方法的一个复习，但这种做法确实有待商榷。
+
+对本已经非常复杂的struct page再施加暴力修改，随着内核的不断演化，这些微妙的访问规则带来的副作用很可能会抵消掉带来的好处。
+
+==Introducing lockrefs==
+*https://lwn.net/Articles/565734/
+
+这个优化很ＣＯＯＬ，同样的道理也可以应用到用户空间上。
+
+引用计数是个非常常见的机制，计数本身很简单，但频繁访问的对象上却可能导致严重的CPU缓存同步负担（bouncing，肿么翻译？！）。如果引用计数还需要被spin lock保护，这里的bouncing就更加严重了。3.12引入了一种有效的新机制缓解这个现象：lockref，它将引用计数与spin lock结合到了一起。这个补丁源自HP的Waiman Long。
+
+在许多情况下引用计数是可以直接使用原子操作实现的，但如果引用计数字段与数据结构上的其它字段有紧密耦合的话，就不能只使用原子操作了。内核中的dentry就是一个常见的例子：如果有内核其它部分在处理某个dentry，我们就不能直接增加引用计数。但对于频繁使用的dentry结构而言，它的spin lock冲突中又有相当部分是简单的引用计数更新需要触发的。
+
+3.12合并窗口中的lockref机制可以很好地缓解这个问题，虽然lockref将引用计数与锁结合到了一起，但它几乎是以无锁方式更新引用计数的。首先，它将spinlock和引用计数封装在了一个8字节结构中（注意６４位机器上，在这个长度的内存上是可以进行原子操作的！）：
+<pre>
+    struct lockref {
+	union {
+	    aligned_u64 lock_count;
+	    struct {
+		spinlock_t lock;
+		unsigned int count;
+	    };
+    	};
+    };
+</pre>
+在试图修改引用计数前，会检查锁是否已经被其它人占有了，如果没有占有，就直接使用cmpxchg()修改引用计数，否则就回退到常规的先获取spin lock再修改引用计数的老路上。如果cmpxchg发现引用计数有所变化，也会回到老路上。这种方法在一定程度上可以缓解锁冲突。Linus在双路12核的Westmere-EX机器上的测试表明，性能最多提高６倍，相当可观。
+
+虽然目前只有x86-64上有lockref的完整实现，但这么好的功能，不愁没有添砖加瓦的人：）
+
+==Copy offloading with splice()==
+*https://lwn.net/Articles/567086/
+
+复制文件是在地球上计算机最常见的操作，但操作系统在传统上没有特意为此做太多特别优化：一个文物级优化就是文件链接。但同时代的其它系统则做了不少尝试：例如，如果NFS中要把文件复制到同一个服务器的其它位置，它只需要服务器参与这个过程，这个优化大大简化了NFS客户端和服务器端的逻辑并且减少了带宽消耗。频繁进行文件级操作的存储阵列也使用了类似方法优化复制操作。而像btrfs这种文件系统，也会使用“Copy-On-Write”的方式优化复制操作。所有这些优化都需要内核显式地提供一个功能入口。
+
+Zach Brown最近提交了一个补丁，他试图通过扩展splice()系统调用提供上述功能入口：
+<pre>
+    ssize_t splice(int fd_in, loff_t *off_in, int fd_out, loff_t *off_out,
+    		   size_t len, unsigned int flags);
+</pre>
+这个系统调用的功能是从源文件（用描述符fd_in表示）向目标文件（fd_out）复制len个字节，源偏移和目标偏移分别是*off_in和*off_out，但这两个文件其中之一必须是管道。其实跨文件“零拷贝”的sendfile()系统调用与splice()的底层是同一套代码，所以，这个“管道”约束并不是问题。这个补丁分为三部分：
+
+*引入新标志：SPLICE_F_DIRECT，允许用户直接进行跨文件复制，于是off_in/off_out都必须是一个合法的偏移量指针了。
+*第二个补丁是扩展struct file_operations，增加了一个函数指针字段：
+<pre>
+    ssize_t (*splice_direct)(struct file *in, loff_t off_in, struct file *out, 
+			     loff_t off_out, size_t len, unsigned int flags);
+</pre>
+这个可选“方法”，可以允许文件系统提供一个SPLICE_F_DIRECT的优化实现，如果这个复制失败，splice()还会回退到传统的复制数据方法上。还有一些小讨论是关于将“直接文件复制”与“复制优化”两个功能解耦合，但其实这个功能的分开可能并没有什么实践价值；然后，有人提议说，干脆不要引入新标志位，这应该就是splice()的默认行为啊。
+*实现btrfs文件系统的复制优化，实际上btrfs已经有类似机制，需要做的只是将这个功能嫁接到splice上。
+
+关于这个功能，目前还只有很少讨论，还不清楚是因为没人反对还是没有人关心这个功能。但关于优化复制操作的一般性讨论，可以在以前讨论reflink()时的邮件中找到，也可以参考这里：http://lwn.net/Articles/331808/　听上去splice()是个实现这个功能的合适入口。
+
+我是这样理解的，这是换了马夹的reflink()系统调用的一次逆袭。
+
+==The search for truly random numbers in the kernel==
+*https://lwn.net/Articles/567055/
+
+理论上讲，只要密码正常工作就可以认为加密通信是安全的。但问题是“密码正常工作”这里面隐藏了太多故事，其中之一就是随机数的产生，如果结果不够随机（或者，至少是不可预知性）比较差，加密算法将会被轻松地破解掉。虽然目前Linux内核的随机数生成机制工作得不错，但并不代表它就是完美的，还是有值得改进的地方。以下一些讨论的总结。
+
+===Hardware random number generators===
+在机器上运行的程序是一个确定型状态机，因此它不能自己产生真正的随机数。随机数的需求是个很通用的需求，内核提供了我们称之为伪随机数（PRNG）生成器的机制，理论上，攻击者是可以完全猜中PRNG的产生结果，但如果PRNG生成器能够考虑缘于外部事件的熵，安全性就也还可以在多数情况下满足要求。
+
+其实硬件可以通过采集量子噪音生成真正的随机数，也有一些处理器内置了随机数生成器，通过RDRAND指令就读出它们。硬件RNG的问题是几乎不可能检验它们的结果。如果恶意代理商伪造了硬件RNG，几乎不可能被检测出来。最近研究也证明，只需要在对硬件做很小的修改就可以干扰硬件RND，并且还可以通过随机性验证。因恐怕也不能完全信任硬件RND。
+
+于是，关于内核是否使用硬件RND就开始了讨论。有些开发者希望排除掉这种“熵源”只使用具有不确定性外部的熵源。也可以将硬件RND与这些熵源混合在一起构成所谓的“熵池”，再进一步生成供使用的随机数结果。理论上在这种方法下即使硬件RNG被劫持了，也不会对随机数结果造成什么影响。还有一些关于RDRAND指令性能和TPM（trusted platform module）上RNG的讨论，但都非主流了，不再赘述。
+
+===Overestimated entropy===
+如上所述，内核试图尽可能使用外部贡献的熵，其中一个熵源就是设备中断的发生时间，通常可以使用get_cycles()读取time stamp counter (TSC)得到，但Stephan Mueller指出：在许多架构上，这个函数只是返回0，这样熵池中的熵值就会偏低。他建议读取硬件时钟，但Ted Ts'o反对说这种方法太慢，他在MIPS上的经验表明，每个体系结构上总有些随着时间而自动增长的计数器，虽然宽度不一定很长，但作为熵源这些计数器也足够使用了。虽然还没有明确的解决方案，但Ted乐观地表示大可不必需要担心这点。
+
+Peter发起了另一个话题：在内核试图写入熵池时，并没有考虑到它其实是在覆写已经计算好的熵，因此存在熵值过高的现象。他发了一些补丁解决这个问题，但反响寥寥，原因可能是Ted在另一个话题中提到，估算熵池中的熵值是很困难的，这需要知道所有熵源的情况。
+
+总得来说，内核试图使用一些偏向保守的方案以改善因为硬件RNG攻击导致的安全缺陷，最后一句：“In this world, one cannot do a whole lot better than that”。
+
+=其他有趣材料=
+==flink() flunks==
+介绍了flink()被临时从3.11内核中去掉的原因
+*https://lwn.net/Articles/565121/
+==Integrating the ION memory allocator==
+综述ION内存分配器的状态，这个内存分配器源于Android，用于用户进程与设备之间的零拷贝通信，但离合并很远，个人感觉主要因为是不同的设备间和体系结构间的差异太大，难以形成一致可用的抽象层，继续努力吧，爷们。
+*https://lwn.net/Articles/565469/
+==Booting a Self-signed Linux Kernel==
+如何在EFI平台上引导Linux内核, from Greg KH，权威不？
+*http://kroah.com/log/blog/2013/09/02/booting-a-self-signed-linux-kernel/
+==OpenSUSE Release Process==
+做过发行版的兄弟应该都知道，这个过程有多复杂
+*http://en.opensuse.org/openSUSE:Release_process
+==Fedora Project: Announcing New Direction==
+Fedora与Redhat Linux又要一起了：）
+*http://www.redhat.com/archives/fedora-devel-list/2003-September/msg00137.html
+==Red Hat releases new cloud-friendly Red Hat Storage==
+应该不仅仅是：RHEL 6.4 + latest GlusterFS community release + oVirt+ XFS
+*http://www.zdnet.com/red-hat-releases-new-cloud-friendly-red-hat-storage-7000020516/
+==CPUsage Makes It Easier To Harness The Cloud’s Compute Power==
+感觉Amazon引爆了下一轮云计算上的创新了
+*http://techcrunch.com/2013/09/09/cpusage-makes-it-easier-to-harness-the-clouds-compute-power/
+对了，还有个新东东，FusedOS——IBM华生研究所新开源的，亲们Google一下就有了。

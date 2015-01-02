@@ -1,0 +1,90 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.8.2.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.4.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.8.2 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.17.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279 changelog|详细变更列表]]====
+
+=Upstream=
+3.5已经进入RC5。有兴趣的同学，可以预览一下3.5的变化
+#http://lwn.net/Articles/498116/
+#http://lwn.net/Articles/498693/
+#http://lwn.net/Articles/500212/
+
+=文章摘要=
+==Uprobes in 3.5==
+　　http://lwn.net/Articles/499190/
+
+　　Uprobe终于修成正果——它会合并到3.5内核中，它吸收了部分utrace的代码。下面介绍一下它的API:
+
+<pre>
+    #include <linux/uprobes.h>
+
+    struct uprobe_consumer {
+	int (*handler) (struct uprobe_consumer *self, struct pt_regs *regs);
+	bool (*filter) (struct uprobe_consumer *self, struct task_struct *task);
+	struct uprobe_consumer *next;
+    };
+    int uprobe_register(struct inode *inode, loff_t offset, struct uprobe_consumer *uc);
+</pre>
+
+　　inode描述了被“probe”的文件，offset是文件内的字节偏移。因为这种probe会影响执行这个文件的所有进程，所以，这里也提供了filter参数，这个filter参数也可以用来实现类似于“条件断点”的功能，handler就是具体的probe函数了。实现上，uprobe会在加载文件时将对应地址的地址替换成断点指令，这与调试器的工作原理是类似的。这个机制通过 "[http://lwn.net/Articles/343766 dynamic kernel tracepoints]”与perf的事件系统集成到了一起，可以使用perf的probe子命令试用这个功能，例如：
+<pre>
+perf probe -x /lib64/libc.so.6 malloc
+</pre>
+==Volatile ranges with fallocate()==
+　　http://lwn.net/Articles/500382/
+
+　　我们曾经在去年的１１月的[[内核月报2011-11#POSIX_FADV_VOLATILE|内核月报]]提到过POSIX_FADV_VOLATILE，这个补丁再次更新。回忆一下这个补丁的动机：“改善应用程序自己管理缓存导致的无法及时利用空闲内存”问题。这些补丁最初由Robert Love为Android实现，经过几轮讨论，最新的变化将API适配到fallocate()之内，例如：
+<pre>
+    fallocate(fd, FALLOCATE_FL_MARK_VOLATILE, offset, len);
+</pre>
+
+　　(offset, len)标识了打开文件描述符fd对应的文件的一个内容范围，在内存紧张时，内存将试图回收掉保存这段文件内容的内存，但不会执行写入磁盘的操作。因此，在这个系统调用返回之后，应用程序不应该再试图使用这段内存区域，它们可能已经被回收掉了。如果希望再次使用这些数据，需要使用以下系统调用：
+
+<pre>
+    fallocate(fd, FALLOCATE_FL_UNMARK_VOLATILE, offset, len);
+</pre>
+
+　　如果内存还没有被回收它会返回０，这时应用程序可以使用直接访问；否则返回非０值，应用程序需要从其他地方的数据源更新这段内存，例如CDN上的HAProxy可以回源（也许是Squid）获取Web页面。
+
+　　在任何实现了这个API的文件系统上都可以使用这个功能，但目前只有内存文件系统（例如tmpfs）实现了它，一般来说，通常这也足够了，难道不是么？
+
+==msync() and subtle behavioral tweaks==
+　　http://lwn.net/Articles/502612/
+
+　　Paolo Bonzini提交了一个补丁，修改了一下msync(MS_ASYNC)的行为。这引发了一些讨论：
+*之前，msync(MS_ASYNC)几乎等于什么也没有做：它的语义是“调度”一下脏页的写回磁盘，但其实只要页面是脏的，内核就会自动“调度”它们的写入磁盘过程。Paolo的补丁则真的会启动它们的写入磁盘过程功能，但不会阻塞调用进程。Andrew Morton担心这有违于某些应用的期望，而且也使用户空间干预了内核的活动降低了灵活性。
+*msync()之前还有一对参数：offset和len，但以前的内核是忽略它们的：会对整个文件做同步。而Paolo的补丁则真的只会启动指定范围的内容作同步操作。虽然不能说这个改变破坏了API，但Andrew仍然担心有些应用已经利用了这个行为。因此，引入这个补丁可能会破坏这部分应用，无论怎么说，对兼容性的破坏都不是期望的事情。
+　　什么叫“用户是上帝”？写应用，老舒服了。
+
+=其他有趣链接=
+*一个新任务调度器？　http://www.phoronix.com/scan.php?page=news_item&px=MTEyMjg
+*C99新特性的一些中文介绍。http://blog.chinaunix.net/uid-23929779-id-142195.html
+*Paul的blog绝无水贴，又是Transactional memory http://paulmck.livejournal.com/32643.html
+*https://www.linux.com/news/special-feature/linux-developers/593966-30-linux-kernel-developers-in-30-weeks-sarah-sharp
+*看来，Redhat会对btrfs投入些精力了。http://www.internetnews.com/blog/skerner/red-hat-enterprise-linux-7-to-features-btrfs.html
+*LLVM3.1 is faster than latest GCC? GCC的粉丝会不会菊花一紧？http://www.h-online.com/open/news/item/OpenBSD-forked-to-create-Bitrig-1616954.html
+*Create a working compiler with the LLVM framework
+**http://www.ibm.com/developerworks/linux/library/os-createcompilerllvm1/index.html
+**http://www.ibm.com/developerworks/library/os-createcompilerllvm2/index.html
+*The word-at-a-time interface 字符串优化的经典案例，利用了些位操作的技巧 http://lwn.net/Articles/501492/
+*A big.LITTLE scheduler update，这是上次[[内核月报2012-0102#The_Linaro_Connect_scheduler_minisummit | Linaro Minisummit]]的更新http://lwn.net/Articles/501501/

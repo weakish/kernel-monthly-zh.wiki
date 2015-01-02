@@ -1,0 +1,146 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.13.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.11.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.13.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.5.2.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.2.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.5.2 changelog|详细变更列表]]====
+
+=Upstream=
+3.6-rc3
+
+==材料来源==
+3.6还没有发布，但已经可以找到介绍文章了：
+*LWN
+#http://lwn.net/Articles/507852/
+#http://lwn.net/Articles/508790/
+#http://lwn.net/Articles/509433/
+*H-Online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-Part-1-Filesystems-and-storage-1672027.html
+
+=文章摘要=
+==ACCESS_ONCE()==
+　　https://lwn.net/Promo/sl-trial30-1/claim
+
+　　阅读内核代码的程序员偶而会发现ACCESS_ONCE()宏，但看了它的实现后多半会直接忽略了它，因为它的实现太简单了，但为什么需要它呢？恐怕真正理解的人并不多。幸运的是，在邮件列表中的最近讨论中揭示了它的动机，主要还是源于并发。参见以下例子：
+<pre>
+   for (;;) {
+	struct task_struct *owner;
+
+	owner = ACCESS_ONCE(lock->owner);
+	if (owner && !mutex_spin_on_owner(lock, owner))
+	    break;
+ 	/* ... */
+   }
+</pre>
+　　这段代码的目的是在持有者释放锁时以无休眠的方式快速获取mutex锁（即避免了任务的调度／唤醒延迟），问题源于两个方面：
+#编译器优化因素。编译器可能认为循环内的lock->owner并不发生变化，因此将lock->owner的引用代码移动到循环体外面。当然，并发访问时，如果lock->owner发生变化了，这就绝对悲剧了，这是ACCESS_ONCE的第一个动机。
+#体系结构因素。有些体系结构（包括x86，悲剧）的寄存器数量并不充沛，为了达到高性能的目标，编译器可能在寄存器“缓存”某些值，然后再推回到内存中去，这隐含了多次内存访问，在并发时这也酝酿了另一出悲剧，于是ACCESS_ONCE的另一个动机也得到解释了。
+　　上面说到，ACCESS_ONCE的实现很简单，亮点在“volatile”：
+<pre>
+   #define ACCESS_ONCE(x) (*(volatile typeof(x) *)&(x))
+</pre>
+　　再说一句，使用这个宏主要针对无锁访问的变量，如果是锁保护下访问一个变量，是没有必要这样做的。
+
+==TCP Fast Open: expediting web services==
+　　http://lwn.net/Articles/508865/
+
+　　应该可以这么说，没有TCP就没有现在的互联网，但这绝不意味着TCP就没有问题。这次，Google就盯住了TCP连接过程的时间消耗。众所周知，在进行七层数据交互前TCP需要经历三路握手过程，这个过程的时间很大程度上取决于RTT，如果能节省掉一个“来回”，对于短连接来说，时间上的优化会比较明显。TFO的动机即立足于此。
+
+　　其实９０年代初出现的T/TCP也能达到类似的目的，但存在着安全隐患，目前HTTP主要使用所谓的“持久连接”缓解短连接的TCP握手时间代价。TFO的工作过程如下面两张图所示：
+
+[[File:TFO.png]]
+
+*图１
+#客户端建立首个连接，仍然以常规的三路握手方式，但使了用一个额外的TCP选项cookie request。
+#服务器检测到cookie request会在SYN/ACK中给客户端发送一个cookie。
+#客户端以ACK结束这个连接的建立。
+
+[[File:TFO2.png]]
+
+*图２
+#客户端建立后续连接发送SYN时，会把数据和之前收到的cookie一起发送给服务器。
+#服务器接收到带有数据和cookie的SYN，如果cookie合法，就会直接把数据交付给应用程序。
+#然后服务器回应一个SYN/ACK，如果应用已经把数据填充到发送队列中了，这时就把数据连带SYN/ACK一起发送回去，从而完成握手过程。　　
+
+可以看到，使用TFO，后续的ＴＣＰ连接节省了三路握手时的一个RTT，这是一个可观的提升。具体结果取决于ＲＴＴ大小，测试表明，大约在10%以上，最高可以达到40%。
+
+因为socket API与TCP协议的映射关系，TFO不可避免地要求两侧的应用程序做出修改，幸运的是修改不大，但目前只有Chrome浏览器支持它（需要一个额外的命令行选项）。推荐看看TFO的论文，TFO本身其实并不复杂，也没有多少数学公式，但Google工程师的严谨态度和工作方法在论文里体现得淋漓尽致。关于服务器如何生成／维护cookie还有很多细节，有兴趣的同学也得参考TFO的论文了。另外，如何在SYN中携带更多的数据也是个需要更多讨论研究的方向。
+
+==TCP friends==
+　　http://lwn.net/Articles/511254/
+
+　　TCP比UNIX domain socket还快？！是的。Google最近在邮件列表里发了一串补丁做到了这点。先说说，之前TCP在处理本地通信为什么慢——处理“大型报文”时TCP会进行拆包，每个TCP段都要附加一个TCP报头，这些工作带来了不可忽视的代价，但对于本地通信来讲它们又完全没有必要。这个补丁的做法，如果两个socket使用TCP进行本地通信，则将它们看作是一对friend，其中之一发出的流量会跳过协议栈直接写入对方的接收队列中。理论上，这个方法应该可以做到与UNIX domain socket同样的性能，但实测结果表明，几乎所有测试都比UNIX domain socket要好，一种可能的解释是测试机的16处理器硬件条件让TCP协议栈以高度的“可伸缩性”优势赢得了加分。目前这个补丁还有些小问题，但从进度上，很可能短期内就会合并到主流内核。
+
+==Link-time optimization==
+　　http://lwn.net/Articles/512548/
+
+　　LTO是GCC 4.5版本引入，但在4.7版本中才真正可用的一个新优化功能：基于以前根据每个编译单元优化的成果，LTO还可以通过考察程序的整体情况进行优化，具体做法是将编译器的中间表示代码（GIMPLE）写到目标文件中，在连接阶段合并这些信息，再利用它们生成进一步优化的代码——一个最明显的优化方案就是可以内联更多函数。LTO也有些一些限制，比如目标文件必须是用相同参数编译生成的。
+
+　　Andi Kleen的补丁由７４组修改构成，但绝大多数修改都比较单一，例如避免LTO删掉那纛在内核中未用到的，但会在动态加载的模块中使用的符号。还有一些补丁用来修复LTO带来的新问题——例如内核的不同部分使用了不同的编译选项，这时，答案只能是两种：有的地方去掉了专门的优化选项；有的地方则不使用LTO。另外，Kbuild系统也需要修改，它使用新版本的编译器和binuttils。编译一个最小配置的内核需要4GB的内存，这意味着在３２位系统上很难使用LTO功能编译内核。
+
+　　当然，除了性能上的提升，LTO可能也去带来新的bug，测试必须先行了。那么，LTO到底能带来多少“利润”呢？遗憾地是，LTO工作仍然在非常早期的阶段，但Andi仍然给出了一些比较积极的结果：hackbench提升了5%，某些网络性能甚至提升了18%，非常可观。短期内，这个功能不大可能合并到主流内核上，甚至都不会作为一个实验功能合并，有些修改，例如支持ftrace，还需要GCC社区配合修改GCC本身。
+
+==The 2012 Kernel Summit==
+目前能拿到的技术讨论报道，关于ARM平台居多，关于核心系统（调度／内存／文件系统）的猛料，估计得下次月报才能报告给大家了。
+
+===回归跟踪与测试===
+*http://lwn.net/Articles/513801/
+*http://lwn.net/Articles/514054/
+
+　　感谢Rafael Wysocki在跟踪内核的回归上的这几年的努力，他的工作得到了大家的广泛认可。但最近他会将焦点转移到内核的其他部分上，幸运的是我们有另外几个志愿者接过了他的接力棒，帮助建立和维护内核bugzilla中的错误报告。但交接并不完全的平滑——主要是大家对bugzilla在回归跟踪中的角色有着不同的理解。Rafael是使用Bugzilla的支持者。的确可以看到，不同子系统对于bugzilla的使用程度差异很大，有些子系统非常依赖于bugzilla，有些又主要使用邮件列表。看起来大家还是支持bugzilla的，因为这至少可以帮助一些不熟悉邮件列表的用户反馈问题。不管怎么说，工具问题只是其次，最重要的还是找到愿意做这个事情的志愿者顺利接手这个工作。
+
+　　关于“回归测试”，Trinity展示他的关于“智能模糊测试”在内核里的使用情况。直接的“模糊测试”意味着只是在系统调用中给定一个随机数作为参数，系统调用可能很早就检查退出了。而Trinity的工具会根据系统调用情况智能选择合理的“随机参数”，例如，如果参数要求一个文件打开描述符，测试工具会使用一个真正的打开文件描述符，而不是一个随机数，类似地，还有ＰＩＤ、路径名。这个方法已经在linux-next和Linus的代码树中找到了不少错误。还有一些关于Benchmark的讨论，但感觉没有实质内容，略过不表。
+
+===ARM===
+#http://lwn.net/Articles/513940/
+#http://lwn.net/Articles/513939/
+====虚拟化====
+Marc Zyngier和Stefano Stabellini分别介绍了KVM和Xen在ARM平台上的进展，两者都还在积极开发中，不过离合并到主流内核还有一段距离。
+
+#对于KVM来说，硬件中断完全由host处理，Guest看到的只是虚拟中断，因此， Olof Johansson认为ARM的中断架构更适合于Xen而不是KVM。只要发生硬件中断，Guest就会被抢占掉。设备，包括部分GIC（ARM的通用中断控制器）都会映射进Guest内，这与Xen开发者采用的策略完全相同，都和x86平台上的实现很不一样。MMIO设备由QEMU模似。中断的注入，KVM是通过Guest栈上的一个标志位标明中断发生事件，但Xen的做法不同，通过spare中断通知Guest。Xen的硬件扫描是基于所谓“设备树”的，开发者担心如果引入ACPI的话，以后ACPI table会替换掉设备树，而解析ACPI table可能会非常复杂，甚至有如一场恶梦。
+#ARM上的KVM也不会支持嵌套Guest，并且也不会模拟不同处理器，所以虚拟机的CPU必须与底层硬件相同，不过QEMU开发者表示实现模拟并没有难度。Guest运行于ARM的PL1（操作系统正常运行的特权级），而KVM host运行在PL2上，这意味着在Guest间切换需要花更多的时间（P1->P2->P1）。
+#KVM: <b>Host会为每个Guest分别创建一个stage 2页表，而Host只有一个stage 1页表，这里并不存在影子页表。当stage 2页表内发生缺页时Guest也能被抢占掉。（原文如此，但我感觉这里不太对劲，应该是Guest分别有一个Stage 1页表，Host维护一个Stage 2页表，因为我能找到的材料里说，Stage 1页表是GVA vs GPA的映射，Stage 2页表是GPA vs HPA的映射，但不管怎么说，如果有两个页表，就的确没有影子页表了，欢迎指正）</b> Cache和TLB都用8位的VMID标记。
+#为了使用KVM，机器必须以Hypervisor模式引导，这意味要求一个“KVM aware"的bootloader。但KVM stub很简单就是一些硬件能力检查之类的。Xen与KVM一样，都是假定了硬件提供了虚拟化能力，但ARMv7架构还没有提供硬件加速能力。
+
+====DMA====
+Marek Szyprowski介绍ARM在DMA子系统上最近的进展，看上去真不错：
+#DMA代码迁移到dma_map_ops API上了，后者可以提供通用的DMA框架，因此可以使用coherent和non-coherent设备、支持bounce buffers,、以及IOMMUs。另外，现在也去掉了一些DMA上限制，例如映射的上限2MB大小。
+#提供CMA支持。但对于是否默认打开这个功能，还有些不同意见，而且CMA内部的可能存在碎片也引发了一些疑问。
+
+====合并内核分支====
+
+===其他===
+*对陈旧／罕见体系结构支持的讨论。Peter Anvin讨论了支持这种体系结构在遇到各个方面的困难和问题，包括结构设计权衡、API／ABI设计、工具链依赖。可惜并没有什么具体的结论，大家对这些旧的代码有些恋恋不舍，但对于删掉它们，也没有什么激烈的反对意见。什么叫“纠结”？　——　http://lwn.net/Articles/514004/
+*这是对于ARM上统一内核的一些讨论　——　http://lwn.net/Articles/513952/
+*关于PCI hotplug和SR-IOV讨论的一个简单总结　——　http://lwn.net/Articles/514113/
+
+=其他有趣链接=
+#这个文章放在这里有些可惜了，但因为KS2012和精力原因也只能如此了。文章介绍的有符号整数溢出时的技巧和陷阱非常非常有价值，广泛用在了内核的各个子系统上，当然这些内容并不限于内核范畴之内。http://lwn.net/Articles/511259/
+#hash table在内核里也非常常用，开发者试图避免代码重复。 http://lwn.net/Articles/510202/
+#让workqueues不可重入，目标当然是简化喽。　 http://lwn.net/Articles/511421/
+#原来firmware在suspend/resume也是个问题唉，看起来最好的解决方案还是需要驱动协助的。　http://lwn.net/Articles/511105/
+#http://www.h-online.com/open/news/item/GCC-shifts-internal-focus-to-C-1668552.html
+#居然有个专门backport驱动的项目，贴心。http://www.h-online.com/open/news/item/New-Linux-drivers-for-old-kernel-versions-1667811.html
+#Scientific Linux 6.3发布，我喜欢这个～　http://listserv.fnal.gov/scripts/wa.exe?A2=ind1208&L=scientific-linux-announce&T=0&P=79
+#http://www.h-online.com/open/news/item/Linux-kernel-to-reach-4-0-in-three-to-four-years-1695392.html
+#30 Linux Kernel Developers in 30 Weeks 继续 https://www.linux.com/news/special-feature/linux-developers
+#perfbook有新版本啦！　http://kernel.org/pub/linux/kernel/people/paulmck/perfbook/perfbook.html
+#http://www.h-online.com/open/news/item/Linux-3-4-to-be-maintained-for-two-years-1671056.html

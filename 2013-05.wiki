@@ -1,0 +1,166 @@
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.6.2.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.6.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-358.6.2 changelog|详细变更列表]]====
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.6.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.4.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-348.6.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.10-rc4发布
+==文章来源==
+*LWN
+#What's coming in 3.10, part 1 https://lwn.net/Articles/548834/
+#What's coming in 3.10, part 2 https://lwn.net/Articles/549477/
+#The conclusion of the 3.10 merge window https://lwn.net/Articles/550205/
+
+=文章摘要=
+
+==Wait/wound mutexes==
+*https://lwn.net/Articles/548909/
+
+众所周知，并发编程中的多个互相依赖的锁的加锁顺序处理是个死锁多发地。虽然内核里在许多地方都小心处理了这样的情况，但仍然有些场景非常难以控制，Maarten Lankhorst举了一个粟子：），GPU会使用一个缓冲区链，其中的若干缓冲区可能被GPU硬件、GFP驱动、用户空间甚至其他驱动（例如视频采集卡）轮番“持有”，用户空间可能会任意顺序提交缓冲，这种情况，根本不能提前定义好锁之间的顺序，这使得避免死锁变得非常困难。
+
+以两个线程为例，线程T1和线程T2，它们分别需要操作两个缓冲（锁）A和B。Maarten提出了一种新的加锁机制，wait/wound mutex。基本思路很简单，假定T1先拿到锁A，然后试图拿锁B，而T2以相反顺序加锁，这时将后来者T2看成是wounded threads，它会被通知退避并释放锁B，从而使规避死锁。下面就是一些细节了，比如API和如何确定谁是“后来者”：
+
+*首次使用这种锁之前需要先定义一个wait-wound class，这个结构中保存了要使用的锁集合的上下文。如果有多个线程需要竞争某个锁集合，它们就需要使用相同的wait-wound class。这个数据结构对于API使用者是透明的。这个结构基本上上是包括一个序号字段以区分哪个线程是“后来者”，还有一些实现lockdep功能需要的辅助字段。
+<pre>
+    #include <linux/mutex.h>
+
+    static DEFINE_WW_CLASS(my_class);
+</pre>
+*在试图持有第一把锁之前还需要初始化另一个结构，这个结构与wait-wound class配合起来实现“后来者”的判定逻辑，它会保存锁集合的历史序号等。
+<pre>
+    void ww_acquire_init(struct ww_acquire_ctx *ctx, struct ww_class *ww_class);
+</pre>
+*加锁功能的API是这样的：
+<pre>
+    int ww_mutex_lock(struct ww_mutex *lock, struct ww_acquire_ctx *ctx);
+    void ww_acquire_done(struct ww_acquire_ctx *ctx);
+</pre>
+使用ww_mutex_lock()进行逐一加锁操作，如果成功拿到锁，这个函数会返回0，如果已经拿到了所有期望持有的锁就再调用ww_acquire_done()表示加锁过程结束。
+*解锁功能的API是这样的：
+<pre>
+    void ww_mutex_unlock(struct ww_mutex *lock);
+    void ww_acquire_fini(struct ww_acquire_ctx *ctx);
+</pre>
+与加锁过程类似，使用ww_mutex_lock()逐一解锁，如果已经解掉了所有锁就调用ww_acquire_fini()表示解锁过程结束。
+
+*锁冲突的处理
+#如果当前线程自身尝试反复对拿同一把锁， ww_mutex_lock() 会返回-EALREADY。
+#如果当前线程的ww_acquire_ctx中的序号大于持有锁线程的ww_acquire_ctx是的序号，就认为当前线程是wounded thread，此时ww_mutex_lock()返回-EDEADLK。这时当前线程需要解掉已经拿到的所有与对应ww_acquire_ctx相关的锁，即执行退避。之后，当前线程可调用ww_mutex_lock_slow()等待锁进入开放状态。
+#如果当前线程的ww_acquire_ctx中的序号小于持有锁线程的ww_acquire_ctx是的序号，这时ww_mutex_lock()会等待所有wounded threads释放锁。并且所有新的锁竞争者线程都会成为wounded-threads。
+
+这里只是介绍了wait-wound mutex的基本思路，它的文档里还有许多细节。这个机制有些复杂，但为了应付这种死锁也许的确是值得的。
+
+==(Nearly) full tickless operation in 3.10==
+*https://lwn.net/Articles/549580/
+
+初看到这篇文章时我还真是有些吃惊，之前一直以为目前的NO_HZ模式就是Full tickless，请教了一下木名俺的世界观才恢复正常：）目前所谓的CONFIG_NO_HZ其实只针对idle处理器，对于有任务运行的处理器仍然有“HZ”（周期性定时器硬件中断）的。HZ机制和BKL在某些方面类似：使用和实现都比较方便，但对性能都有一些负面影响。 在3.10内核上，HZ将更加全面地"NO"起来。对于绝大多数场景下，NO_HZ现在都适宜作为默认的配置了，特别地那些依赖于电池供电的系统，但有些系统下进出深度休眠状态比较耗时。如果是对延迟比较敏感的场景就不太适合使用CONFIG_NO_HZ了。
+
+在3.10内核上，NO_HZ也会惠及idle处理器了，实际上，Frederic Weisbecker就在2010年开始着手这一工作了，历经磨难，再加上诸如大牛Paul McKenney等的协助，这个功能终于合并进3.10了，届时CONFIG_NO_HZ选项将分割成三项：
+
+#CONFIG_HZ_PERIODIC 即传统的“HZ模式”
+#CONFIG_NO_HZ_IDLE 默认模式，只影响idle处理器。
+#CONFIG_NO_HZ_FULL 新的"full" tickless模式。
+
+make oldconfig会自动迁移以前的配置，不需要人为干预。
+
+目前的full tickless功能仍然有一些限制：第一，boot cpu是不能进入full tickless，它仍然承担着一些必要的housekeeping工作，可以使用CONFIG_NO_HZ_FULL_ALL编译配置或者引导参数nohz_full=配置启用full tickless功能的处理器。第二，在处理器上只有一个任务运行时才可能进入full tickless。第三，现在还不是绝对意义上full tickless，仍然有每秒一次的定时器中断——调度器需要完成一些必要的计算，相对于1000HZ的配置这已经是一个巨大的改进了，据Ingo Molnar测试，大约节省了1%的CPU时间，并且规避了中断延迟。
+
+HPC恐怕是这个功能的最大受益者之一了，这时整个处理器都只跑一个任务。但要把这个功能用起来，还需要修改一些系统配置，比如说，配置某些任务CPU affinity，尤其是之前咱们介绍过的"RCU grace period threads"，等等。
+
+==Smarter shrinkers==
+*https://lwn.net/Articles/550463/
+
+这是[[内核月报2013-04#The_shrinker_API|LSF/MM 2013上关于shrinker讨论]]的继续，
+
+目前内核中的shrinker接口很简单：
+<pre>
+    #include <linux/shrinker.h>
+
+    struct shrink_control {
+	gfp_t gfp_mask; /* 导致进入shrinker的GFP值，例如如果是GFP_NOFS，shrinker在回收内存时不能启动文件系统操作了 */
+	unsigned long nr_to_scan; /* 需要释放的对象数量 */
+    };
+
+    int (*shrink)(struct shrinker *s, struct shrink_control *sc); /* 每个shrinker的回收功能实现于此 */
+</pre>
+
+每个shrinker都需要提供以上信息，并用register_shrinker()注册之。
+
+新的API将shrink()函数分裂成了两个：
+<pre>
+    long (*count_objects)(struct shrinker *s, struct shrink_control *sc); /* 用于统计可释放对象 */
+    long (*scan_objects)(struct shrinker *s, struct shrink_control *sc);  /* 用于释放空闲对象 */
+</pre>
+已经有20多个的shrinker实现换成了新API。此外，shrink_control结构还增加了一个专门针对NUMA系统的字段：
+<pre>
+    nodemask_t nodes_to_scan;
+</pre>
+这个值用于指定应该在哪些NUMA结点上尝试回收，防止LSF/MM 2013上讨论到的殃及无辜。
+
+Dave Chinner发现许多shrinker的实现内部都是用LRU链表表示对象的“使用历史”，因此，新的shrinker也提供了一个LRU list抽象，方便实现shrinker。这套接口整合了NUMA特征和memcg的需求，还是很体贴的:)，我心里小算盘打着——这个接口应该也可以用于其他场合。
+
+最后，关于内存压力通知接口，也是一个callback形式的接口：
+<pre>
+    int vmpressure_register_kernel_event(struct cgroup *cg, void (*fn)(void));
+</pre>
+在内存紧张时，内存管理系统会把内存的“压力水平”通知给注册的callback函数。shrinker的整个逻辑都可以附着这套机制之上，总得来说这个地方添加了不少新代码，而且触及内存管理的一些核心逻辑，因此离最终合并到upstream内核还有相当的距离。
+
+==User-space page fault handling==
+*https://lwn.net/Articles/550555/
+
+缺页异常，各位耳熟能详的东东，也玩出新花样了。
+
+一般来说，处理缺页异常是内核当仁不让的任务。但有时，需要加载的页面内容是内核不太容易获取到的，例如，在迁移虚拟机时，缺页的处理可能会需要从源主机上获取数据。如果能够把缺页异常的处理移到用户空间的话，虚拟机迁移就可以变得更快，而且也避免了复制不需要的数据。KVM的Live migration目前是通过一个定制的字符设备（尚未合并到upstream内核）管理的，这种机制可以与“user space page fault”配合。但是如果只是简单的转接给用户空间，也有一些不可忽略的缺点：这些内存不能被交换出去、transparent huge pages也不能工作等等。Andrea Arcangeli最近发出一个补丁用于缓解这些问题。
+
+首先是为madvise()系统调用增加了一个新命令：MADV_USERFAULT。用户可以使用这个参数告诉内核某个地址范围内的缺页异常转由用户空间处理，这时内核的缺页异常处理例程只会触发一个SIGBUS信号。处理SIGBUS的程序可以使用mremap()系统调用将一个页面映射到虚拟地址空间中。但频繁地使用mremap()会导致VMA（内核对一段连续虚拟地址空间的抽象概念）分裂，而管理大量VMA的代价并不小，所以mremap()在这里其实并不是一个理想的方案。Andrea给出的方案是引入一个不会分裂VMA的新系统调用，这个系统调用也支持transparent huge pages：
+<pre>
+    int remap_anon_pages(void *dest, void *source, unsigned long len);
+</pre>
+
+当然这项技术也有一些风险：用户空间的缺页异常例程需要小心编写，映射现有内存时数据误写风险也很大。目前的实现也有一些限制，最重要的一点是现在还只能支持anonymous pages。我觉得SIGBUS也是一个小问题，这可不是一个可靠UNIX信号。
+
+是否能够合并到upstream，还并不明朗。但我觉得这个想法很有意思。值得深入挖掘一下。
+
+==Low-latency ethernet device polling==
+*https://lwn.net/Articles/551284/
+
+虽然Linux的协议栈得到了广泛认可，但仍然有一些领域是目前协议栈不能很好处理的，其中之一就是超低延迟场景，例如，高频交易系统。Linux中的NAPI机制很多人都有所了解——在软中断接收报文时关掉网卡中断，轮循网卡直到接收到一定数量报文为止。通常情况下，这种方法在高吞吐量和低延迟之间找到了很好的平衡。但超低延迟需求场景下，每次轮循的“启动时间”也成为了一个需要改进的短板，重新触发中断并不是一个好主意，因为中断本身也是需要一个需要避免的延迟源。
+
+Eliezer Tamir提出了一个新的方法，称为low-latency Ethernet device polling，使用这个功能，应用程序可以直接与网卡驱动程序打交道，查看（轮循）是否有报文可以接收，而不是被动的等待中断。这个功能在net_device_ops结构上增加一个新的操作：
+<pre>
+    int (*ndo_ll_poll)(struct napi_struct *dev);
+</pre>
+可能的返回值有：
+#接收到的包数，没有包可以接收返回零。
+#LL_FLUSH_BUSY，无法处理轮循需求，例如锁竞争等 。（目前的处理是忽略这种返回值）
+#LL_FLUSH_FAILED，其他错误。（这种情况应该停止轮循）
+
+协议栈也需要一些修改：
+#修改了select()/poll()，在进入休眠之前先轮循一下网卡。
+#从TCP读数据时，如果接收队列里没有数据，在进入休眠之前，也会先轮循一下网卡。
+
+轮循的最大时长由ip_low_latency_poll sysctl开关控制，默认是0（即只轮循一次），但推荐值是50µs。
+
+这个补丁的一个重要优点是不要求上层应用程序做任何修改。目前得到的反馈很不错，有望合并到3.11内核里，但在合并之前，恐怕还需要把配置修改成per-socket的。
+
+=其他有趣材料=
+*LFCS: The LLVMLinux project，干脆LLVM粉丝写个LLVM-OS，专门不让GCC编译不过，报复一下？！  https://lwn.net/Articles/549203/
+*Avoiding the Cost of Branch Misprediction http://software.intel.com/en-us/articles/avoiding-the-cost-of-branch-misprediction
+*Branch and Loop Reorganization to Prevent Mispredicts http://software.intel.com/en-us/articles/branch-and-loop-reorganization-to-prevent-mispredicts/

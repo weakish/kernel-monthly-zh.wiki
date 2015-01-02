@@ -1,0 +1,1155 @@
+=Upstream=
+
+2.6.37正式发布，它的大部分有意思的新特性我们已经在上次介绍过了，从kernelnewbies上还提及了几个值得留意的地方：
+
+*Filesystem
+**ext4
+***通过把inode表初始化延迟到挂载时完成，达到快速格式化的目的。
+***ext4直接使用bio层，避开原有的SMP scalability问题。在48 cores AMD测试机上，性能提升300% - 400%
+**引入基于Ceph文件系统的网络块设备，另一个分布式存储解决方案，甚至还有一个qemu的补丁，可以让虚拟机使用。
+**inode->i_list分裂成两个列表：一个用于writeback，一个用于reclaim。这样，两种操作的锁操作就不会冲突了，这个，你懂的，不多说了。
+*VM
+**在page fault时如果lock page失败，就立即放弃mmap_sem，稍后重试。这时这个page很可能已经在page cache中了。在作者使用microbenchmark的测试中，性能有巨大提升，从 55 iterations/s变成了15000 iterations/s
+**page migrate支持huge page
+**/proc/swaps支持poll
+**增加针对lru list shrink的trace event
+*Networking
+**TCP
+***提供"user timeout"功能，如果在timeout发生之前没有发送完数据就结束连接并返回ETIMEDOUT。
+***一个bugfix，如果通过SO_RCVBUF减少了ＲＸ缓冲，在建立连接时选择初始窗口时也更新window_clamp(通告给对方的“最大可能窗口”)
+**Others
+***AF_UNIX bugfix 使SO_TIMESTAMP可以正常工作，原有的实现是即使是这个设置成功返回，功能也是无效的。
+***VLAN默认打开GRO
+*cgroup增加Ｉ／Ｏ速率限制功能，ＣＯＯＬ
+*使用Jump label，降低trace的代价。如果关闭trace，就直接跳转到正常的代码，一条条件判断也不再使用了，疯狂～
+
+原链接如下：　http://kernelnewbies.org/Linux_2_6_37
+
+=net-2.6.git net/ipv4 changelogs=
+
+我想给出commit ID比日期更有意义一些，所以使用以下格式了：
+
+*9fc3bbb4a752f108cf096d96640f3b548bbbce6c [bugfix] Route:在执行本地路由查找时，考虑prefered source address。之前的搜索策略是忽略这个地址。
+
+*6623e3b24a5ebb07e81648c478d286a1329ab891 [bugfix] IPv4:实现RFC3168中ＥＣＮ对ＩＰ分片的要求，具体如下：
+    If one fragment had NO-ECT codepoint
+            reassembled frame has NO-ECT
+    ElIf one fragment had CE codepoint
+         　  reassembled frame has CE
+*545ecdc3b3a2fe0b54a3053bf8bf85321bbca7da [bugfix] ARP:允许让特定ＡＲＰ缓存项无效，以满足firewire上的需求。
+
+*c191a836a908d1dd6b40c503741f91b914de3348 [misc] TCP:不允许bind到已经CLOSE的socket上的address pair上，即除了LISTEN状态外，还检查CLOSE状态，见inet_csk_bind_conflict()
+
+*c506653d35249bb4738bb139c24362e1ae724bc1 [bugfix] ARP: arp_ioctl()需要持有RTNL
+
+*3408404a4c2a4eead9d73b0bbbfe3f225b65f492 [bugfix] inetpeer:在inet_getpeer()中使用正确的AVL树。之前的代码是硬编码为IPv4的，这样运行IPv6代码可能出现崩溃。
+
+*fd0273c5033630b8673554cd39660435d1ab2ac4 [bugfix] TCP:解决掉一个listen()代码中的regression bug.
+
+*44f5324b5d13ef2187729d949eca442689627f39 [bugfix] TCP:这是一个源于对数据捎带FIN处理错误得导致大量RST的问题。
+
+=linux-2.6.git core subsystem changelogs=
+本期开始，我试着跟踪一下mm或者kernel目录下的代码重要变化。
+==mm/==
+*88f5acf88ae6a9778f6d25d0d5d7ec2d57764a97 之前的一个计算内存压力threshold的补丁，虽然降低了读取计数器的CPU压力，但使内存压力计量在较多CPU时偏差往往到了不可忽略的程度。这个修改通过减少“精确”计算的次数改进了之前的方法。
+*3e7d344970673c5334cf7b5bb27c8c0942b06126 使用compaction回收order-0页面。之前的使用的lumpy方法试图回收大量页面，但忽略了页面的“age”，副作用比较大（more stalls/major faults），使用compaction的作法比较简单：不再试图回收连续页面，但在kswapd中或者直接compaction时启动compaction。
+*77f1fe6b08b13a87391549c8a820ddc817b6f50e 避免page migration进入同步等待writeback，这避免了在compaction的快速路径中的等待操作。
+*b009c024ff0059e293c1937516f2defe56263650 mlock:在mlock()时不将writable/shared pages标记为dirty从而启动writeback。
+*fed067da46ad3b9acedaf794a5f05d0bc153280b mlock:修改mlock()持有mmap_sem的方式，修改page flags时持有它的写梭权限，第二趟时只持有它的读取权。这样降低了mmap_sem的锁冲突。
+*53a7706d5ed8f1a53ba062b318773160cc476dde mlock:__get_user_pages()增加一个参数，避免长时间持有mmap_sem
+*9950474883e027e6e728cbcff25f7f2bf0c96530 kswapd:不再试图针对high-order平衡所有zone。这是为了解决一个观察到的内存没有充分利用就启动swap的问题。这个不只最新内核才有，据报告类似问题在2.6.36上也观察到过。
+*大量THP(Transparent Huge Page)改进和修正，太多了.....
+
+==kernel/==
+*e159489baa717dbae70f9903770a6a4990865887 workqueue:避免flush_work()无必要地“排它写访问”workqueue。
+*6c9ae009b298753a3baf71298d676a68b5a10c8f irq:使用per_cpu API替换掉现有{soft|hard}irq计数器。
+*dabb16f639820267b3850d804571c70bd93d4e07 oom: 允许non-CAP_SYS_RESOURCE进程降低oom_score_adj。
+*977dda7c9b540f48b228174346d8b31542c1e99f sched:Update effective_load() to use global share weights
+
+=RHEL5=
+
+Redhat不太厚道，一下公开这么多更新，这怎么看得过来？不过，我还是把一些明显与我们关系不大的（如sound/v4l/无关的驱动/xen等）删除了，剩下的还有一大砣：
+
+    * 三  1月 05 2011 Jiri Pirko <jpirko@redhat.com> [2.6.18-238.1.1.el5]
+    - [scsi] megaraid: give FW more time to recover from reset (Tomas Henzl) [667141 665427]
+    - [mm] prevent file lock corruption using popen(3) (Larry Woodman) [667050 664931]
+    
+    * 一 12月 20 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-238.el5]
+    - [net] bnx2: remove extra call to pci_map_page (John Feeney) [663509]
+    - [fs] nfs: set lock_context field in nfs_readpage_sync (Jeff Layton) [663853]
+    
+    * 二 12月 14 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-237.el5]
+    - [block] fully zeroize request struct in rq_init (Rob Evers) [662154]
+    - [fs] nfs: set lock_context field in nfs_writepage_sync (Jeff Layton) [660580]
+    - [misc] cpufeature: avoid corrupting cpuid vendor id (Matthew Garrett) [568751]
+    - [fs] nfs: remove problematic calls to nfs_clear_request (Jeff Layton) [656492]
+    - [fs] nfs: handle alloc failures in nfs_create_request (Jeff Layton) [656492]
+    - [fs] nfs: clean up nfs_create_request (Jeff Layton) [656492]
+    - [net] igb: only use vlan_gro_receive if vlans registered (Stefan Assmann) [660190] {CVE-2010-4263}
+    - [net] ipv6: try all routers with unknown reachable state (Thomas Graf) [661393]
+    - [misc] kernel: fix address limit override in OOPS path (Dave Anderson) [659571] {CVE-2010-4258}
+    
+    * 二 12月 07 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-236.el5]
+    - [net] igb: fix tx packet count (Stefan Assmann) [658801]
+    - [fs] exec: copy fixes into compat_do_execve paths (Oleg Nesterov) [625694] {CVE-2010-4243}
+    - [fs] exec: make argv/envp memory visible to oom-killer (Oleg Nesterov) [625694] {CVE-2010-4243}
+    - [misc] binfmts: kill bprm->argv_len (Oleg Nesterov) [625694] {CVE-2010-4243}
+    - [mm] backport upstream stack guard page /proc reporting (Larry Woodman) [643426]
+    - [mm] add guard page for stacks that grow upwards (Johannes Weiner) [630563]
+    - [net] tipc: fix information leak to userland (Jiri Pirko) [649892] {CVE-2010-3877}
+    - [net] bnx2: update firmware to 6.0.x (John Feeney) [644438]
+    - [redhat] configs: add CONFIG_SECURITY_DMESG_RESTRICT (Frantisek Hrbata) [653250]
+    - [misc] kernel: restrict unprivileged access to dmesg (Frantisek Hrbata) [653250]
+    
+    * 四 12月 02 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-235.el5]
+    - [net] filter: fix backport error in prior filter fix (Jarod Wilson) [651703]
+    
+    * 三 12月 01 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-234.el5]
+    - [fs] proc: fix NULL ->i_fop oops (Steve Best) [655083]
+    - [misc] posix-cpu-timers: workaround for mt exec problems (Oleg Nesterov) [656266]
+    - [fs] setup_arg_pages: diagnose excessive argument size (Oleg Nesterov) [645227]
+    - [misc] prevent divide by 0 in the kernel during boot (Larry Woodman) [508140]
+    - [net] filter: make sure filters don't read uninit memory (Jiri Pirko) [651703] {CVE-2010-4158}
+    - [net] inet_diag: make sure we run audited bytecode (Jiri Pirko) [651267]
+    - [net] limit sendto/recvfrom/iovec total length to INT_MAX (Jiri Pirko) [645872] {CVE-2010-3859}
+    - [net] be2net: avoid firmware update if interface not open (Ivan Vecera) [651948]
+    - [ipc] shm: fix information leak to userland (Danny Feng) [648687] {CVE-2010-4072}
+    - [ipc] initialize struct memory to 0 for compat functions (Danny Feng) [648693] {CVE-2010-4073}
+    - [pci] block on access to temporarily unavailable device (Chad Dupuis) [656008]
+    - [mm] fix possible integer overflow in mm/fremap.c (Larry Woodman) [637047]
+    - [misc] futex: replace LOCK_PREFIX in futex.h (Jiri Pirko) [633176] {CVE-2010-3086}
+    
+    * 二 11月 23 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-233.el5]
+    - [scsi] mpt2sas: use sas device list for enclosure id (Tomas Henzl) [652284]
+    - [misc] fix dirty_bytes sysctl name (Larry Woodman) [635782]
+    - [fs] procfs: acquire inode mutex around llseek operation (Lachlan McIlroy) [644726]
+    - [net] rds: fix rds_iovec page count overflow (Jiri Pirko) [647422]
+    - [net] be2net: Update be2net to version 2.102.512r (Ivan Vecera) [647259]
+    - [char] watchdog: another LPC Controller ID for Patsburg (David Milburn) [570868]
+    - [misc] another LPC Controller ID for Intel Patsburg PCH (David Milburn) [570868]
+    - [misc] pci: update Intel Patsburg defines (David Milburn) [570868]
+    - [misc] x86/PCI irq and pci_ids for Intel Patsburg Devices (David Milburn) [570868]
+    - [char] watchdog: TCO Watchdog for Intel Patsburg Devices (David Milburn) [570868]
+    - [ata] ahci: AHCI and RAID mode for Intel Patsburg Devices (David Milburn) [570868]
+    - [ata] ata_piix: IDE Mode SATA for Intel Patsburg Devices (David Milburn) [570868]
+    - [net] fix deadlock in sock_queue_rcv_skb (Danny Feng) [652537]
+    
+    * 二 11月 16 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-232.el5]
+    - [net] packet: fix information leak to userland (Jiri Pirko) [649898]
+    - [ipc] sys_semctl: fix kernel stack leakage (Danny Feng) [648722] {CVE-2010-4083}
+    - [misc] kernel: remove yield from stop_machine paths (Oleg Nesterov) [634454]
+    - [fs] dlm: reduce cond_resched during send (David Teigland) [604139]
+    - [fs] dlm: use TCP_NODELAY (David Teigland) [604139]
+    - [fs] nfs: fix a referral error Oops (Steve Dickson) [556886]
+    - [scsi] retry on DID_REQUEUE errors (Mike Christie) [627836]
+    - [net] sctp: do not reset packet during sctp_packet_config (Jiri Pirko) [637867]
+    - [net] bonding: no lock on copy/clear VLAN list on slave (Andy Gospodarek) [627974]
+    
+    * 二 11月 09 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-231.el5]
+    - [fs] gfs2: flock (LOCK_EX|LOCK_NB) blocks (Robert S Peterson) [648602]
+    - [kernel] add stop_machine barrier to fix lock contention (Prarit Bhargava) [634454]
+    - [fs] proc: make proc pid limits world readable (Jiri Olsa) [611535]
+    - [ide] atiixp: fix locking hang in ide layer ATIIXP driver (James Leddy) [586482]
+    - [ata] sata_sil24: add DID for another adaptec flavor (David Milburn) [640586]
+    
+    * 五 10月 29 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-230.el5]
+    - [fs] nfs: fix regression in NFS Direct I/O path (Steve Dickson) [647297]
+    - [fs] nfs: allow different protocol mounts to same server (Steve Dickson) [460659]
+    - [scsi] mpt2sas: fix panic w/direct attached SEP (Jarod Wilson) [641086]
+    - [redhat] spec: clean up rpmbuild kabideps detritus (Jarod Wilson) [644129]
+    - [net] bnx2: Increase max rx ring size from 1K to 2K (Andy Gospodarek) [640026]
+    - [net] bnx2: fixup broken NAPI accounting (Andy Gospodarek) [640026]
+    
+    * 三 10月 27 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-229.el5]
+    - [pci] include DL580 G7 in bfsort whitelist (Tony Camuso) [644879]
+    - [net] igb: fix TX hang when loading igb with max_vfs > 7 (Stefan Assmann) [645284]
+    - [net] bonding: support netconsole over bonded link (Neil Horman) [235343]
+    - [net] updated drivers need version string updates too (Andy Gospodarek) [635027]
+    - [misc] softlockup: increase timeout to 60 seconds (Don Zickus) [643707]
+    - [net] bonding: correctly process non-linear skbs (Andy Gospodarek) [619070]
+    - [net] rds: fix local privilege escalation (Eugene Teo) [642898] {CVE-2010-3904}
+    
+    * 二 10月 19 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-228.el5]
+    - [char] tpm: pay attention to IRQ info from PNP in tpm_tis (Stefan Assmann) [636760]
+    - [misc] cpufreq: add missing cpufreq_cpu_put (Prarit Bhargava) [643080]
+    - [md] fix softlockup issue waiting for resync to finish (James Paradis) [573106]
+    - [fs] xfs: fix speculative allocation beyond eof (Dave Chinner) [638753]
+    
+    * 三 10月 13 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-227.el5]
+    - [md] raid0: fix data corruption on 32-bit w/large storage (Stanislaw Gruszka) [573185]
+    - [scsi] fix write buffer length in scsi_req_map_sg (Steve Best) [637235]
+    - [fs] jbd2: properly align sized slab caches (Eric Sandeen) [638961]
+    - [fs] ext4: don't scan/accumulate too many pages (Eric Sandeen) [572930]
+    - [fs] gfs2: fix fatal filesystem consistency error (Robert S Peterson) [529914]
+    - [scsi] re-enable transistions from OFFLINE to RUNNING (Mike Christie) [641193]
+    - [mm] kswapd: don't get stuck in D state w/fragmented mem (Larry Woodman) [609668]
+    - [misc] x86_64: fix hang at Booting processor 1/8 APIC (John Villalovos) [639851]
+    - [misc] oprofile: add backtraces for compat mode processes (Jiri Olsa) [622024]
+    - [net] bnx2: improve tx fast path performance (John Feeney) [632057]
+    - [net] enic: update to upstream version 1.4.1.2 (Andy Gospodarek) [568111]
+    - [net] mlx4: bump max log_mtts_per_seg memory reservation (Jay Fenlason) [636198]
+    - [misc] amd_iommu: fix kdump OOM issue seen with iommu=pt (Bhavna Sarathy) [627663]
+    - [fs] execve: fix interactivity and response to SIGKILL (Dave Anderson) [629176]
+    - [misc] increase logbuf size to 512K (Don Zickus) [563535]
+    
+    * 五 10月 08 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-226.el5]
+    - [net] bonding: fix IGMP report on slave during failover (Flavio Leitner) [637764]
+    
+    * 二  9月 28 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-225.el5]
+    
+    * 一  9月 27 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-224.el5]
+    - [scsi] mpt2sas: recover from injected PCIe bus errors (Tomas Henzl) [568281]
+    - [scsi] scsi_dh_alua: handle transitioning state correctly (Mike Snitzer) [619361]
+    - [net] trace: fix sk_buff typo in network tracepoints (Neil Horman) [568614]
+    - [net] sched: fix info leak in traffic policing (Neil Horman) [636392]
+    - [md] dm: fix deadlock with fsync vs. resize in lvm (Mikulas Patocka) [624068]
+    - [misc] amd_iommu: fix slab corruption with iommu enabled (Larry Woodman) [530619]
+    - [mm] add dirty_background_bytes and dirty_bytes sysctls (Larry Woodman) [635782]
+    - [scsi] add scsi_dispatch_* tracepoints (Jiri Olsa) [568290]
+    - [misc] oprofile: support Intel CPU Family 6, Model 22, 29 (Jiri Olsa) [493047]
+    - [fs] aio: fix flush_workqueue deadlock (Jeff Moyer) [546700]
+    - [net] be2net: use generated MAC addr for VFs, fix BUG_ON (Ivan Vecera) [630680]
+    - [fs] sysfs: add labeling support for sysfs (Eric Paris) [582374]
+    - [selinux] inode_*secctx hooks to access security ctx info (Eric Paris) [582374]
+    - [fs] xattr: refactor vfs_setxattr for SELinux hook use (Eric Paris) [582374]
+    - [misc] amd_iommu: change default to passthrough mode (Bhavna Sarathy) [628018]
+    - [misc] amd_iommu: add passthrough mode support (Bhavna Sarathy) [561127]
+    - [misc] amd: don't use mwait_idle on AMD CPUs (Bhavna Sarathy) [610199]
+    - [misc] amd: show L3 cache info for all CPU families (Bhavna Sarathy) [610199]
+    - [misc] amd: unify L3 cache index disable checking (Bhavna Sarathy) [610199]
+    - [misc] amd: avoid dupe sysfs bits for thresholding banks (Bhavna Sarathy) [610199]
+    - [misc] amd: remove superfluous CPU family/model check (Bhavna Sarathy) [610199]
+    - [misc] fix race in pid generation causing immediate reuse (Dave Anderson) [634850]
+    
+    * 二  9月 21 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-223.el5]
+    - [redhat] kabi: add net symbols for RHEL5.6 (Jon Masters) [547689 555708 558999 568558 569606 613193]
+    - [redhat] kabi: add Block and SCSI symbols for RHEL5.6 (Jon Masters) [547689 558999 566767 569606 574557]
+    - [redhat] kabi: add PCI kernel symbols for RHEL5.6 (Jon Masters) [547689 555708 566767 568558 569606 597143 613193]
+    - [redhat] kabi: add core kernel symbols for RHEL5.6 (Jon Masters) [545218 562242]
+    - [net] ipvs: add one-packet scheduler (Thomas Graf) [578836]
+    - [pci] fix pci_mmcfg_init making some memory uncacheable (Shyam Iyer) [581933]
+    - [scsi] fix disk spinup for shorter path restore times (Rob Evers) [608109]
+    - [scsi] aacraid: fix file system falsely going read-only (Rob Evers) [523920]
+    - [misc] x86: fix cpuid_level on Intel pre-model 13 cpus (Prarit Bhargava) [606851]
+    - [net] bonding: enable output slave selection (Neil Horman) [516289]
+    - [md] dm-raid1: fix data lost at mirror log failure (Mikulas Patocka) [555197]
+    - [md] kcopyd: dm snapshot performance improvement (Mikulas Patocka) [466088]
+    - [scsi] increase sync cache timeout (Mike Christie) [592322]
+    - [scsi] log msg when getting Unit Attention (Mike Christie) [585431]
+    - [x86_64] use apic as main timer if non-stop-apic timer (Luming Yu) [573514]
+    - [acpi] cpu: use MWAIT for C-state (Luming Yu) [573514]
+    - [net] ipv4/defrag: check socket type before reference (Jiri Olsa) [632266]
+    - [net] ipv4: prevent chained skb destined to UFO device (Jiri Olsa) [633450]
+    - [block] cfq: no merges for queues w/no process references (Jeff Moyer) [605265]
+    - [fs] aio: check for multiplication overflow in io_submit (Jeff Moyer) [629449] {CVE-2010-3067}
+    - [misc] make compat_alloc_user_space incorporate access_ok (Don Howard) [634464] {CVE-2010-3081}
+    - [fs] xfs: prevent reading uninitialized stack memory (Dave Chinner) [630807] {CVE-2010-3078}
+    - [fs] aio: fix cleanup in io_submit_one (Jeff Moyer) [631721] {CVE-2010-3066}
+    
+    * 四  9月 16 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-222.el5]
+    - [cpufreq] powernow-k8: fix per core frequency control (Bhavna Sarathy) [502397]
+    - [misc] uid/gid: fix integer overflow in groups_search (Jerome Marchand) [629626]
+    - [net] ipv4: fix oops in writing to forwarding sysctl (Neil Horman) [629638]
+    - [net] trace: backport some networking tracepoints (Neil Horman) [568614]
+    - [misc] rename topology_*_cpumask back to *_siblings (Michal Schmidt) [633388]
+    - [scsi] 3w_sas: add new 3ware SAS driver (Tomas Henzl) [572011]
+    - [scsi] 3w-9xxx: update to 2.26.08.007-2.6.18RH (Tomas Henzl) [572004]
+    - [scsi] megaraid: fix suspend function (Tomas Henzl) [630927]
+    - [net] ipv6: add modes to do RA/RS when in forwarding mode (Thomas Graf) [614064]
+    - [fs] nfsv4: fix bug when server returns NFS4ERR_RESOURCE (Steve Dickson) [620502]
+    - [fs] nfsv4: ensure lockowners are labelled correctly (Steve Dickson) [620502]
+    - [fs] nfsv4: add support for RELEASE_LOCKOWNER operation (Steve Dickson) [620502]
+    - [fs] nfsv4: clean up for lockowner XDR encoding (Steve Dickson) [620502]
+    - [fs] nfsv4: ensure we track lock state in r/w requests (Steve Dickson) [620502]
+    - [net] ipv4: fix buffer overflow in icmpmsg_put (Frantisek Hrbata) [601391]
+    - [proc] allow access to /proc/$PID/fd after setuid (Danny Feng) [617707]
+    - [fs] xfs: fix missing untrusted inode lookup tag (Dave Chinner) [607032]
+    
+    * 二  9月 14 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-221.el5]
+    - [acpi] check _PPC state on cpufreq start (Matthew Garrett) [581037]
+    - [fs] aio: bump i_count instead of using igrab (Jeff Moyer) [626963]
+    - [redhat] don't generate kABI deps when building w/o kABI (Jon Masters) [456765]
+    - [watchdog] support for iTCO on Ibex Peak and Cougar Point (John Villalovos) [534152]
+    - [net] cnic: select bug fixes from upstream for RHEL5.6 (Mike Christie) [595548 619767]
+    - [fs] dlm: fix try 1cb failure, part 2 (Abhijith Das) [504188]
+    - [fs] dlm: no node callback when try 1cb lock req fails (David Teigland) [504188]
+    - [misc] crypto: add Intel x86_64 hardware CRC32 support (Prarit Bhargava) [626018]
+    - [net] bnx2: update to v2.0.8+ with new 5709 firmware j15 (John Feeney) [568601]
+    - [misc] move dev_name to device.h (John Feeney) [568551]
+    - [misc] add WARN_ONCE macro (John Feeney) [568551]
+    - [dma_v3] update I/O AT and DCA drivers (John Feeney) [568551]
+    - [net] forcedeth: update to latest upstream for RHEL5.6 (Ivan Vecera) [628831]
+    - [net] qla2xxx: fix display of link down state (Chad Dupuis) [627612]
+    
+    * 六  9月 11 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-220.el5]
+    - [misc] clone: fix race between copy_process and de_thread (Jiri Olsa) [590864]
+    - [net] ipv4: fix leak, rcu and length in route cache gc (Thomas Graf) [541224]
+    - [net] tcp: zero out rx_opt in tcp_disconnect (Thomas Graf) [539560]
+    - [net] ipv6: Update Neighbor Cache when IPv6 RA received (Thomas Graf) [560870]
+    - [net] ipv6: Plug sk_buff leak in ipv6_rcv (Thomas Graf) [574913]
+    - [redhat] configs: enable building k10temp sensor driver (Michal Schmidt) [443745]
+    - [hwmon] add k10temp sensor driver (Michal Schmidt) [443745]
+    - [pci] add AMD 10h, 11h PCI IDs to pci_ids.h (Michal Schmidt) [443745]
+    - [net] sfc: update to upstream version 2.6.36-rc1 code (Michal Schmidt) [556476]
+    - [net] sfc: undo now unnecessary RHEL workqueue changes (Michal Schmidt) [556476]
+    - [net] netdevice: add netdev_for_each_mc_addr (Michal Schmidt) [556476]
+    - [misc] add round_jiffies_up and related routines (Michal Schmidt) [556476]
+    - [net] core: bug fix for vlan + gro issue (Michal Schmidt) [556476]
+    - [fs] proc: add file position and flags info in /proc (Jerome Marchand) [498081]
+    - [net] e100*/igb*/ixgb*: add missing read memory barrier (Andy Gospodarek) [629761]
+    - [net] igb/igbvf: turn on TSO for VLAN interfaces (Andy Gospodarek) [629457]
+    - [net] vlan: control vlan device TSO status with ethtool (Andy Gospodarek) [629457]
+    
+    * 五  9月 10 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-219.el5]
+    - [net] udp: fix bogus UFO packet generation (Jarod Wilson) [632266]
+    
+    * 四  9月 09 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-218.el5]
+    - [net] tcp: prevent sending past receiver window with TSO (Thomas Graf) [494400]
+    - [misc] netdevice: add printk helpers for net drivers (Michal Schmidt) [629634]
+    - [misc] drivers: remove private definitions of pr_* macros (Michal Schmidt) [629634]
+    - [misc] kernel: add pr_* family of printk helper macros (Michal Schmidt) [629634]
+    - [net] ifb: fix syntax error in pr_debug usage (Michal Schmidt) [629634]
+    - [net] netfilter: fix crashes caused by fragment jumps (Jiri Pirko) [617268]
+    
+    * 三  9月 08 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-217.el5]
+    - [time] implement fine grained accounting for PM timer (Ulrich Obergfell) [586285]
+    - [time] initialize tick_nsec based on kernel parameters (Ulrich Obergfell) [586285]
+    - [time] introduce 'pmtimer_fine_grained' kernel parameter (Ulrich Obergfell) [586285]
+    - [scsi] ibmvfc: Fix terminate_rport_io (Steve Best) [628615]
+    - [fs] ext3: flush disk caches on fsync when needed (Eric Sandeen) [592961]
+    - [fs] ext4: move aio completion after unwritten extent con (Eric Sandeen) [617690]
+    - [fs] xfs: move aio completion after unwritten extent conv (Eric Sandeen) [617690]
+    - [fs] direct-io: move aio_complete into ->end_io (Eric Sandeen) [617690]
+    - [fs] ext4: quota updates for RHEL5.6 (Eric Sandeen) [457153]
+    - [fs] ext4: quota infrastructure updates for RHEL5.6 (Eric Sandeen) [457153]
+    - [fs] ext4: core updates for RHEL5.6 (Eric Sandeen) [457153]
+    - [fs] ext4: add new kernel helpers for RHEL5.6 (Eric Sandeen) [457153]
+    
+    * 六  9月 04 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-216.el5]
+    - [net] hashlimit: check allocation before freeing memory (Wade Mealing) [615229]
+    - [net] clusterip: check allocation before freeing memory (Wade Mealing) [615227]
+    - [ia64] mca: save I-resources when INIT is sent (Takao Indoh) [471136]
+    - [scsi] mpt2sas: update to 05.101.00.02 (Tomas Henzl) [568281]
+    - [fs] ext4: allocate ->s_blockgroup_lock separately (Eric Sandeen) [614957]
+    - [misc] fix non-CONFIG_NUMA x86_64 compile (Prarit Bhargava) [583673]
+    - [pnp] ignore both UNSET and DISABLED ioresources (Prarit Bhargava) [560540]
+    - [pnp] reserve system board iomem and ioport resources (Prarit Bhargava) [560540]
+    - [net] ipv4: add IP_NODEFRAG option for IPv4 socket (Jiri Olsa) [562220]
+    - [nfs] sunrpc: cancel task_cleanup work in xprt_destroy (Jeff Layton) [611938]
+    - [fs] nfs: fix file create failure with HPUX client (Jeff Layton) [605720]
+    - [net] vlan: add VLAN bitfield defines (Andy Gospodarek) [566027]
+    - [net] igb: actually support self_test ethtool command (Andy Gospodarek) [593862]
+    - [net] ixgbevf: update to version 1.0.0-k1 (Andy Gospodarek) [566027]
+    - [net] bonding: fix ALB mode to balance traffic on VLANs (Andy Gospodarek) [578531]
+    - [net] igb: do register dump just before resetting adapter (Andy Gospodarek) [568602]
+    - [kernel] nmi_watchdog: output count during check on boot (Don Zickus) [613667]
+    - [misc] nmi: fix bogus nmi watchdog stuck messages (Don Zickus) [455323]
+    - [misc] nmi_watchdog: add /proc/sys/kernel/nmi_watchdog (Don Zickus) [455323]
+    - [misc] scripts: use system python instead of env (Don Zickus) [521878]
+    - [pci] sr-iov: fix broken resource alignment calculations (Don Dutile) [523341]
+    - [pci] clean up resource alignment management (Don Dutile) [523341]
+    - [pci] sr-iov: assign pci resources earlier (Don Dutile) [523341]
+    - [cpufreq] add APERF/MPERF support for AMD processors (Bhavna Sarathy) [621335]
+    
+    * 三  9月 01 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-215.el5]
+    - [net] igbvf: update to latest upstream for RHEL5.6 (Stefan Assmann) [566028]
+    - [net] igb: update igb driver to support Portville ACS (Stefan Assmann) [566024]
+    - [net] igb: fix error in igb AER code (Stefan Assmann) [612212]
+    - [ata] libata: fix suspend/resume for ATA SEMB devices (David Milburn) [622559]
+    - [net] ipv6: reroute packets after netfilter mangling (Thomas Graf) [517327]
+    - [ia64] kdump: prevent hang on INIT interrupt during boot (Neil Horman) [506694]
+    - [net] qla3xxx: fix oops on too-long netdev priv structure (Neil Horman) [620508]
+    - [kprobes] kretprobe: set status to fix fault handling (Josh Stone) [615121]
+    - [net] bonding: fix a race in calls to slave MII ioctls (Flavio Leitner) [621280]
+    - [acpi] thinkpad-acpi: lock down video output state access (Don Howard) [607037]
+    - [fs] xfs: fix untrusted inode number lookup (Dave Chinner) [624862]
+    
+    * 六  8月 28 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-214.el5]
+    - [mm] accept an abutting stack segment (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [fs] fix dcache accounting bug (Josef Bacik) [596548]
+    - [scsi] mptsas: enable TLR for SSP TAPE drives (Tomas Henzl) [599420]
+    - [scsi] sas: add transport layer retry support (Tomas Henzl) [599420]
+    - [scsi] fix potential kmalloc failure in scsi_get_vpd_page (Tomas Henzl) [599420]
+    - [scsi] fix bugs in scsi_vpd_inquiry (Tomas Henzl) [599420]
+    - [scsi] add VPD helper (Tomas Henzl) [599420]
+    - [x86_64] implement vDSO randomization (Danny Feng) [459763]
+    - [net] ibmveth: fix lost IRQ that leads to service loss (Steve Best) [626841]
+    - [net] sched: fix some kernel memory leaks (Jiri Pirko) [624638] {CVE-2010-2942}
+    - [tpm] autoload tpm_tis driver (John Feeney) [530123]
+    
+    * 六  8月 21 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-213.el5]
+    - [mm] pass correct mm when growing stack (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [mm] fix up some user-visible effects of stack guard page (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [mm] fix page table unmap for stack guard page properly (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [mm] fix missing unmap for stack guard page failure case (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [mm] keep a guard page below a grow-down stack segment (Jiri Pirko) [607858] {CVE-2010-2240}
+    - [net] tcp: fix div by zero in congestion control protos (Neil Horman) [608641]
+    - [net] tcp: tcp_vegas ssthresh bug fix (Thomas Graf) [612709]
+    - [net] tcp: tcp_vegas cong avoid fix (Thomas Graf) [612709]
+    - [net] tcp: fix overflow bug in Vegas (Thomas Graf) [612709]
+    - [net] tcp: fix Vegas bug in disabling slow start (Thomas Graf) [612709]
+    - [net] tcp: increase Vegas default alpha and beta params (Thomas Graf) [612709]
+    - [net] tcp: tcp_hybla zero congestion window growth fix (Thomas Graf) [612709]
+    - [net] tcp: htcp last_cong bug fix (Thomas Graf) [612709]
+    - [net] tcp: TCP cubic v2.2 (Thomas Graf) [612709]
+    - [net] tcp: faster cube root (Thomas Graf) [612709]
+    - [net] tcp: backport cubic update for net-2.6.22 (Thomas Graf) [612709]
+    - [net] tcp: set Cubic and BIC default thresholds to zero (Thomas Graf) [612709]
+    - [net] tcp: congestion control initialization (Thomas Graf) [612709]
+    - [net] tcp: uninline tcp_is_cwnd_limited (Thomas Graf) [612709]
+    - [net] tcp: move prior_in_flight collect to better spot (Thomas Graf) [612709]
+    - [fs] ext4: consolidate in_range definitions (Eric Sandeen) [624332] {CVE-2010-3015}
+    - [net] don't double count UDP_INERRORS (Neil Horman) [618818]
+    - [scsi] be2iscsi: sync with upstream for RHEL5.6 (Mike Christie) [569643]
+    - [mmc] sdhci: fix system cannot enter S4 with SD card (Matthew Garrett) [606899]
+    - [cpufreq] powernow-k8: support AMD Core Performance Boost (Matthew Garrett) [568751]
+    - [fs] nfs: fix NFS4ERR_FILE_OPEN handling in Linux/NFS (Jeff Layton) [604044]
+    
+    * 四  8月 12 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-212.el5]
+    - [ipmi] add parameter to limit CPU usage in kipmid (Takao Indoh) [494680]
+    - [scsi] ibmvscsi: Fix soft lockup on resume (Steve Best) [565570]
+    - [scsi] ibmvfc: Fix soft lockup on resume (Steve Best) [565570]
+    - [scsi] ibmvfc: Add suspend/resume support (Steve Best) [565570]
+    - [scsi] ibmvscsi: Add suspend/resume support (Steve Best) [565570]
+    - [net] ibmveth: Add suspend/resume support (Steve Best) [565570]
+    - [mm] add option to skip ZERO_PAGE mmap of /dev/zero (Larry Woodman) [619541]
+    - [net] bonding: check if clients MAC addr has changed (Flavio Leitner) [610234]
+    
+    * 六  8月 07 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-211.el5]
+    - [pci] fix remove of proc entry for hotplug devices (Wade Mealing) [618114]
+    - [ide]: atiixp: no pio autotune on AMD Hudson2 (Prarit Bhargava) [618075]
+    - [pci] msi: add option for lockless interrupt mode (Prarit Bhargava) [599295]
+    - [net] ip4v/tcp: no additional reset on closed sockets (Neil Horman) [605259]
+    - [net] arp_tables: fix unaligned accesses (Jiri Pirko) [582268]
+    - [fs] ext3: handle journal_start failure properly (Josef Bacik) [588599]
+    - [misc] handle dead hung uninterruptible tasks correctly (Jerome Marchand) [582237]
+    - [fs] ecryptfs: fix ecryptfs_uid_hash buffer overflow (Jerome Marchand) [611387] {CVE-2010-2492}
+    - [net] reserve ports for apps using fixed port numbers (Jerome Marchand) [557884]
+    - [kernel] sysctl: add proc_do_large_bitmap (Jerome Marchand) [557884]
+    - [lib] make tausworthe random32 generator available to all (Jarod Wilson) [605816]
+    - [net] be2net: increase POST timeout for EEH recovery (Ivan Vecera) [616512]
+    - [hwmon] coretemp: get TjMax value from MSR (Dean Nelson) [580699]
+    - [hwmon] coretemp: detect the thermal sensors by CPUID (Dean Nelson) [580699]
+    - [fs] xfs: rename XFS_IGET_BULKSTAT to XFS_IGET_UNTRUSTED (Dave Chinner) [607032]
+    - [fs] xfs: validate untrusted inode numbers during lookup (Dave Chinner) [607032]
+    - [fs] xfs: always use iget in bulkstat (Dave Chinner) [607032]
+    - [fs] gfs: clean up stuffed file data copy handling (Abhijith Das) [580867]
+    
+    * 日  8月 01 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-210.el5]
+    - [scsi] ips driver sleeps while holding spin_lock (Steve Best) [616961]
+    - [net] fix lockups and dupe addresses w/bonding and ipv6 (Shyam Iyer) [516985]
+    - [scsi] megaraid_sas: update driver to version 4.31 (Tomas Henzl) [564249]
+    - [scsi] megaraid_sas: update driver to version 4.27 (Rob Evers) [564249]
+    - [net] nat: avoid rerouting packets if only key changed (Jiri Pirko) [566144]
+    - [ata] ahci: add em_buffer attribute for AHCI hosts (David Milburn) [568364]
+    
+    * 二  7月 27 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-209.el5]
+    - [serial] remove contact info for ite887x chip support (Dean Nelson) [563271]
+    - [serial] fix modpost warning in ite887x driver (Dean Nelson) [563271]
+    - [serial] add support for ite887x chips (Dean Nelson) [563271]
+    - [parport] increase ite887x's I/O port range (Dean Nelson) [563271]
+    
+    * 五  7月 23 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-208.el5]
+    - [fs] gfs2: fix rename causing kernel oops (Robert S Peterson) [602025]
+    - [misc] io_apic: skip timer_irq_works check when on VMware (Prarit Bhargava) [575309]
+    - [scsi] be2iscsi: fix for 64k data length sge (Mike Christie) [608801]
+    - [mm] fix excessive memory reclaim from zones w/lots free (Larry Woodman) [604779]
+    - [mm] properly release all hugepages on database shutdown (Larry Woodman) [593131]
+    - [net] fix accept_local handling for dev with no xattrs (Jiri Olsa) [601370]
+    - [fs] nfs: i_nlinks changes must set NFS_INO_INVALID_ATTR (Jeff Layton) [601800]
+    - [fs] nfs: fix resolution in nfs_inode_attrs_need_update (Jeff Layton) [601800]
+    - [fs] nfs: fix compiler warnings introduced recently (Jeff Layton) [601800]
+    - [fs] nfs: fix attribute updates even more (Jeff Layton) [601800]
+    - [fs] nfs: fix the NFS attribute update (Jeff Layton) [601800]
+    - [fs] nfs: clean up inode handling functions (Jeff Layton) [601800]
+    - [fs] nfs: nfs_refresh_inode should clear cache_validity (Jeff Layton) [601800]
+    - [fs] nfs: use nfs_refresh_inode in __nfs_revalidate_inode (Jeff Layton) [601800]
+    - [ata] ahci, pata_marvell: fixup competition for PATA port (David Milburn) [237372]
+    
+    * 五  7月 16 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-207.el5]
+    - [misc] workqueue: add cancel_work_sync to include (Stanislaw Gruszka) [582191]
+    - [net] igb: drop support for UDP hashing w/ RSS (Stefan Assmann) [613780]
+    - [misc] signals: avoid unnecessary credentials check (Oleg Nesterov) [459901]
+    - [acpi] tell platformthat we support fixed hw T-states (Matthew Garrett) [569590]
+    - [x86_64] mce: fix misplaced `continue' in mce.c (Mauro Carvalho Chehab) [468877]
+    - [pci] Add a probing code that seeks for an specific bus (Mauro Carvalho Chehab) [468877]
+    - [i386] oprofile: fix detection of Intel CPU family 6 (John Villalovos) [581919]
+    - [misc] intel: support for Intel Cougar Point Chipset (John Villalovos) [566854]
+    - [fs] xfs: don't let swapext operate on write-only files (Jiri Pirko) [605161] {CVE-2010-2226}
+    - [fs] nfs: fix bug in nfsd4 read_buf (Jiri Olsa) [612035] {CVE-2010-2521}
+    - [fs] nfsd: add lockdep annotation to nfsd4 recover code (Jeff Layton) [567092]
+    - [fs] nfs: wait for close before silly-renaming (Jeff Layton) [565974]
+    - [net] sunrpc: translate an -ENETUNREACH to -ENOTCONN (Jeff Layton) [481372]
+    - [specfile] replace ancient and deprecated rpm syntax (Jarod Wilson)
+    
+    * 五  7月 09 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-206.el5]
+    - [x86] kprobes: introduce kprobes jump optimization (Masami Hiramatsu) [516313]
+    - [x86] add x86_64 alternatives_text_reserved interface (Masami Hiramatsu) [516313]
+    - [x86_64] kprobes: upstream update for rhel5.6 (Masami Hiramatsu) [516313]
+    - [x86_64] add instruction decoder API (Masami Hiramatsu) [516313]
+    - [scsi] scsi_dh_alua: add IBM Power Virtual SCSI ALUA dev (Steve Best) [567292]
+    - [fs] gfs2: fix stuck in inode wait, no glocks stuck (Robert S Peterson) [595397]
+    - [message] mptsas: fix disk add failing due to timeout (Rob Evers) [542892]
+    - [i2c] fix exports types for recently added i2c symbols (Prarit Bhargava) [611774]
+    - [net] sctp: fix length checks (Neil Horman) [605305]
+    - [acpi] intel: avoid skipping ARB_DISABLE on model 0x0e (Matthew Garrett) [602846]
+    - [block] cfq-iosched: fix bad locking in changed_ioprio (Jeff Moyer) [582435]
+    - [block] cfq-iosched: kill cfq_exit_lock (Jeff Moyer) [582435]
+    - [fs] nfsd: don't break lease while servicing COMMIT call (Jeff Layton) [575817]
+    - [fs] force target reval when following LAST_BIND symlinks (Jeff Layton) [571518]
+    - [net] be2net: update to v2.102.348r with SR-IOV support (Ivan Vecera) [568388]
+    - [net] gro: fix bogus gso_size on the first fraglist entry (Herbert Xu) [588015]
+    - [time] count ticks when loss gt cycle_accounted_limit (Glauber Costa) [584679]
+    - [scsi] fixup size on read capacity failure (David Milburn) [569654]
+    - [net] bluetooth: fix possible bad memory access via sysfs (Mauro Carvalho Chehab) [576021] {CVE-2010-1084}
+    
+    * 五  7月 02 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-205.el5]
+    - [net] tcp: fix rcv mss estimate for lro (Stanislaw Gruszka) [593801]
+    - [net] benet: compat header cleanups, part 2 (Ivan Vecera) [546740]
+    - [net] benet: compat header cleanups, part 1 (Prarit Bhargava) [546740]
+    - [net] bnx2: compat header cleanups (Prarit Bhargava) [546740]
+    - [net] enic: compat header cleanup (Prarit Bhargava) [546740]
+    - [net] forcedeth: compat header cleanup (Prarit Bhargava) [546740]
+    - [net] igb: compat header cleanups (Prarit Bhargava) [546740]
+    - [net] niu: compat header cleanup (Prarit Bhargava) [546740]
+    - [net] sfc: compat header cleanups (Prarit Bhargava) [546740]
+    - [net] sky2: compat header cleanup (Prarit Bhargava) [546740]
+    - [net] bonding: compat header cleanup (Prarit Bhargava) [546740]
+    - [net] move compat header file contents to proper includes (Prarit Bhargava) [546740]
+    - [net] ethernet: compat header cleanups (Prarit Bhargava) [546740]
+    - [net] chelsio: compat header cleanups (Prarit Bhargava) [546740]
+    - [net] s2io: compat header cleanups (Prarit Bhargava) [546740]
+    - [scsi] compat header cleanups (Prarit Bhargava) [546740]
+    - [misc] readq/writeq compat header cleanup (Prarit Bhargava) [546740]
+    - [pci] compat header cleanups (Prarit Bhargava) [546740]
+    - [misc] compat.h cleanup: add cancel_delayed_work_sync (Prarit Bhargava) [546740]
+    - [fs] nfs: fix memory leak when using -onolock on nfs v2/3 (Jeff Layton) [592908]
+    
+    * 四  6月 24 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-204.el5]
+    - [fs] gfs2: fix ordering of ordered writes (Steven Whitehouse) [581013]
+    - [net] cnic: fix bnx2x panic w/multiple interfaces enabled (Stanislaw Gruszka) [602402]
+    - [x86_64] unify apic mapping code (Prarit Bhargava) [573858]
+    - [net] ipv4: add sysctl to accept packets w/local source (Jiri Olsa) [601370]
+    - [nfs] fix unitialized list head on error exit in recovery (Jeff Layton) [569342]
+    
+    * 五  6月 11 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-203.el5]
+    - [misc] permit larger than 2TB USB and FW drives (Pete Zaitcev) [503864]
+    - [net] cnic: fix panic when nl msg rcvd when device down (Stanislaw Gruszka) [595862]
+    - [net] igb: Add support for pci-e Advanced Error Reporting (Stefan Assmann) [568221]
+    - [fs] ext4: MOVE_EXT can't overwrite append-only files (Eric Sandeen) [601008] {CVE-2010-2066}
+    - [net] tcp: don't send keepalive probes if receiving data (Flavio Leitner) [593040]
+    - [hwmon] add support for additional CPU models to coretemp (Dean Nelson) [559228]
+    - [fs] gfs2: use -EUSERS when mounting w/o enough journals (Abhijith Das) [600387]
+    - [misc] workqueue: make cancel_work_sync EXPORT_SYMBOL_GPL (Oleg Nesterov) [596626]
+    
+    * 六  6月 05 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-202.el5]
+    - [fs] gfs2: fix permissions checking for setflags ioctl (Steven Whitehouse) [595399] {CVE-2010-1641}
+    - [mm] clear page errors when issuing a fresh read of page (Rik van Riel) [590763]
+    - [misc] keys: do not find already freed keyrings (Vitaly Mayatskikh) [585100] {CVE-2010-1437}
+    - [misc] workqueue: silence kabi checker (Stanislaw Gruszka) [596626]
+    - [misc] workqueue: implement cancel_work_sync (Oleg Nesterov) [596626]
+    - [misc] workqueue: implement try_to_grab_pending (Oleg Nesterov) [596626]
+    - [misc] workqueue: prep flush_cpu_workqueue for additions (Oleg Nesterov) [596626]
+    - [misc] workqueue: implement wait_on_work (Oleg Nesterov) [596626]
+    - [misc] workqueue: add set_wq_data and get_wq_data helpers (Oleg Nesterov) [596626]
+    - [misc] workqueue: cwq instead of wq where appropriate (Oleg Nesterov) [596626]
+    - [misc] workqueue: initial prep for cancel_work_sync (Oleg Nesterov) [596626]
+    - [net] sctp: file must be valid before setting timeout (Jiri Pirko) [578261]
+    - [misc] add atomic64_cmpxcgh to x86_64 include files (Glauber Costa) [570824]
+    - [x86] grab atomic64 types from upstream (Glauber Costa) [570824]
+    - [pci] cleanup error return for pcix get/set mmrbc calls (Dean Nelson) [578492]
+    - [pci] fix pcix access of PCI_X_CMD get/set mmrbc calls (Dean Nelson) [578492]
+    - [pci] fix return value from pcix_get_max_mmrbc() (Dean Nelson) [578492]
+    - [pci] prepare for backport of upstream fixes and cleanup (Dean Nelson) [578492]
+    - [net] ipv6: fix more memory leaks when ndisc_init fails (Amerigo Wang) [555338]
+    
+    * 五  5月 28 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-201.el5]
+    - [pci] acpiphp: fix missing acpiphp_glue_exit (Prarit Bhargava) [515556]
+    - [net] cnic: Fix crash during bnx2x MTU change (Stanislaw Gruszka) [582367]
+    - [net] bxn2x: add dynamic lro disable support (Stanislaw Gruszka) [582367]
+    - [net] implement dev_disable_lro api for RHEL5 (Stanislaw Gruszka) [582367]
+    
+    * 六  5月 22 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-200.el5]
+    - [net] bonding: fix broken multicast with round-robin mode (Andy Gospodarek) [570645]
+    - [x86_64] fix time drift due to faulty lost tick tracking (Ulrich Obergfell) [579711]
+    - [sunrpc] fix AUTH_SYS using sec=sys export option (Sachin Prabhu) [573652]
+    - [misc] fix itimers periodic tics precision (Stanislaw Gruszka) [441134]
+    - [fs] quota: fix possible infinite loop in quota code (Eric Sandeen) [546060]
+    - [misc] add {thread,core}_siblings_list to /sys (Prarit Bhargava) [570610]
+    - [misc] add /sys/devices/system/node/nodeX/cpulist files (Prarit Bhargava) [572285]
+    - [net] tun: orphan an skb on tx (Michael S. Tsirkin) [584412]
+    - [net] iwlwifi: re-enable IWLWIFI_LEDS (John Linville) [582003]
+    - [net] calc TCP's connection closethreshold as time value (Jiri Pirko) [582722]
+    - [net] sched: fix SFQ qdisc crash w/limit of 2 packets (Jiri Pirko) [579774]
+    - [net] missed and reordered checks in {arp,ip,ip6}_tables (Jiri Pirko) [554563]
+    - [net] neigh: fix state transitions via Netlink request (Jiri Pirko) [485903]
+    - [net] route: fix BUG_ON in rt_secret_rebuild_oneshot (Jiri Olsa) [566104]
+    - [net] netfilter: fix vmalloc ENOMEM caused by iptables (Jiri Olsa) [570491]
+    - [nfs] revert retcode check in nfs_revalidate_mapping() (Jeff Layton) [557423]
+    - [nfs] don't decode GETATTR if DELEGRETURN returned error (Jeff Layton) [551028]
+    - [md] dm-log: fix bad log status after failure (Jonathan E Brassow) [570583]
+    - [net] igmp: fix ip_mc_sf_allow race (Flavio Leitner) [552886]
+    - [hwmon] add 0x prefix to hex coretemp module output (Dean Nelson) [571864]
+    - [ata] libata: handle semb signature (David Milburn) [533093]
+    - [ata] libata-acpi: missing _SDD is not an error (David Milburn) [559815]
+    - [scsi] sg: rate limit warning (Doug Ledford) [536937]
+    - [net] tun: check supplemental groups in TUN/TAP driver (Danny Feng) [540786]
+    - [misc] lockdep: dump stack when hitting a limit (Amerigo Wang) [546554]
+    - [net] ipv6: don't panic when kmem_cache_create fails (Amerigo Wang) [555338]
+    - [misc] ipc: HARD_MSGMAX should be higher on 64bit (Amerigo Wang) [548334]
+    - [fs] gfs2: make quota file size a multiple of gfs2_quota (Abhijith Das) [546455]
+    
+    * 六  5月 15 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-199.el5]
+    - [mm] fix hugepage corruption using vm.drop_caches (Larry Woodman) [579469]
+    - [misc] taskstats: enable CONFIG_TASK_XACCT (Jiri Olsa) [516961]
+    - [misc] taskstats: new structure/cmd to avoid KABI break (Jiri Olsa) [516961]
+    - [misc] taskstats: common fix for KABI breakage (Jiri Olsa) [516961]
+    - [misc] taskstats: upgrade to version 4 (Jiri Olsa) [516961]
+    - [misc] futex: handle futex value corruption gracefully (Jerome Marchand) [480396] {CVE-2010-0622}
+    - [misc] futex: handle user space corruption gracefully (Jerome Marchand) [480396] {CVE-2010-0622}
+    - [misc] futex: fix fault handling in futex_lock_pi (Jerome Marchand) [480396] {CVE-2010-0622}
+    - [x86] utrace: block-step fix (Jerome Marchand) [463950]
+    - [nfs] don't unhash dentry in nfs_lookup_revalidate (Jeff Layton) [582321]
+    - [net] sunrpc: fix panic when reloading rpcsec_gss_krb5 (Harshula Jayasuriya) [570044]
+    - [net] bonding: fix updating of speed/duplex changes (Andy Gospodarek) [567604]
+    - [net] e1000: fix WoL init when WoL disabled in EEPROM (Dean Nelson) [568561]
+    - [ata] ahci: support FIS-based switching (David Milburn) [474294]
+    - [net] sctp: fix skb_over_panic w/too many unknown params (Neil Horman) [584658] {CVE-2010-1173}
+    
+    * 日  5月 02 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-198.el5]
+    - [acpi] warn on hot-add of memory exceeding 4G boundary (Prarit Bhargava) [571544]
+    - [net] tipc: fix various oopses in uninitialized code (Neil Horman) [558693] {CVE-2010-1187}
+    - [acpi] fix WARN on unregister in power meter driver (Matthew Garrett) [576246]
+    - [block] cfq-iosched: fix IOPRIO_CLASS_IDLE accounting (Jeff Moyer) [574285]
+    - [block] cfq-iosched: async queue allocation per priority (Jeff Moyer) [574285]
+    - [block] cfq-iosched: fix async queue behaviour (Jeff Moyer) [574285]
+    - [block] cfq-iosched: propagate down request sync flag (Jeff Moyer) [574285]
+    - [block] introduce the rq_is_sync macro (Jeff Moyer) [574285]
+    - [fs] vfs: fix LOOKUP_FOLLOW on automount symlinks (Jeff Layton) [567816] {CVE-2010-1088}
+    - [nfs] fix an oops when truncating a file (Jeff Layton) [567195] {CVE-2010-1087}
+    - [net] bnx2: fix lost MSI-X problem on 5709 NICs (John Feeney) [511368]
+    - [misc] make the keyring quotas controllable via /proc/sys (Amerigo Wang) [441243]
+    - [fs] fix kernel oops while copying from ext3 to gfs2 (Abhijith Das) [555754] {CVE-2010-1436}
+    
+    * 三  4月 21 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-197.el5]
+    - [cpu] fix boot crash in 32-bit install on AMD cpus (Bhavna Sarathy) [575799]
+    
+    * 三  4月 14 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-196.el5]
+    - [net] bnx2: avoid restarting cnic in some contexts (Andy Gospodarek) [554706]
+    - [misc] add missing CVE labels for entries in 2.6.18-195.el5 (Jarod Wilson)
+    
+    * 日  4月 11 2010 Jarod Wilson <jarod@redhat.com> [2.6.18-195.el5]
+    - [redhat] make sha512hmac sig failure more obvious (Jarod Wilson)
+    - [mm] keep get_unmapped_area_prot functional (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] switch do_brk to get_unmapped_area (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] take arch_mmap_check into get_unmapped_area (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] get rid of open-coding in ia64_brk (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] unify sys_mmap* functions (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] fix pgoff in have to relocate case of mremap (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] fix the arch checks in MREMAP_FIXED case (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] fix checks for expand-in-place mremap (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] add new vma_expandable helper function (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] move MREMAP_FIXED into its own header (Danny Feng) [556710] {CVE-2010-0291}
+    - [mm] move locating vma code and checks on it (Danny Feng) [556710] {CVE-2010-0291}
+    - [iscsi] fix slow failover times (Mike Christie) [570681]
+    - [misc] kernel: fix elf load DoS on x86_64 (Danny Feng) [560553] {CVE-2010-0307}
+    - [netlink] connector: delete buggy notification code (Jiri Olsa) [561685] {CVE-2010-0410}
+    - [scsi] fnic: fix tx queue handling (Mike Christie) [576709]
+    - [fs] remove unneccessary f_ep_lock from fasync_helper (Lachlan McIlroy) [567479]
+    - [x86_64] fix floating point state corruption after signal (Oleg Nesterov) [560891]
+    - [mm] don't let reserved memory overlap bootmem_map (Amerigo Wang) [550974]
+
+=RHEL6=
+    * 四 12月 09 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.13.1.el6]
+    - [scsi] lpfc: Fixed crashes for NULL pnode dereference (Rob Evers) [660589 635733]
+    
+    * 三 12月 08 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.12.1.el6]
+    - [netdrv] igb: only use vlan_gro_receive if vlans are registered (Stefan Assmann) [652804 660192] {CVE-2010-4263}
+    - [net] core: neighbour update Oops (Jiri Pirko) [660591 658518]
+    - [scsi] lpfc: Set heartbeat timer off by default (Rob Evers) [660244 655935]
+    - [scsi] lpfc: Fixed crashes for BUG_ONs hit in the lpfc_abort_handler (Rob Evers) [659611 645882]
+    
+    * 一 12月 06 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.11.1.el6]
+    - [kernel] posix-cpu-timers: workaround to suppress the problems with mt exec (Oleg Nesterov) [656267 656268] {CVE-2010-4248}
+    - [fs] bio: take care not overflow page count when mapping/copying user data (Danny Feng) [652530 652531] {CVE-2010-4162}
+    - [net] filter: make sure filters dont read uninitialized memory (Jiri Pirko) [651704 651705] {CVE-2010-4158}
+    - [net] af_unix: limit unix_tot_inflight (Neil Horman) [656761 656762] {CVE-2010-4249}
+    - [block] check for proper length of iov entries in blk_rq_map_user_iov() (Danny Feng) [652958 652959] {CVE-2010-4163}
+    - [net] Limit sendto()/recvfrom()/iovec total length to INT_MAX (Jiri Pirko) [651894 651895] {CVE-2010-4160}
+    - [net] bluetooth: Fix missing NULL check (Jarod Wilson) [655667 655668] {CVE-2010-4242}
+    - [kernel] ipc: initialize structure memory to zero for compat functions (Danny Feng) [648694 648695] {CVE-2010-4073}
+    - [kernel] shm: fix information leak to userland (Danny Feng) [648688 648689] {CVE-2010-4072}
+    - [md] dm: remove extra locking when changing device size (Mike Snitzer) [653900 644380]
+    - [block] read i_size with i_size_read() (Mike Snitzer) [653900 644380]
+    
+    * 一 11月 29 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.10.1.el6]
+    - [fs] xfs: prevent reading uninitialized stack memory (Dave Chinner) [630808 630809] {CVE-2010-3078}
+    - [net] fix rds_iovec page count overflow (Jiri Pirko) [647423 647424] {CVE-2010-3865}
+    - [scsi] Fix megaraid_sas driver SLAB memory leak detected with CONFIG_DEBUG_SLAB (Shyam Iyer) [649436 633836]
+    - [kernel] ecryptfs_uid_hash() buffer overflow (Jerome Marchand) [626320 611388] {CVE-2010-2492}
+    - [netdrv] prevent reading uninitialized memory in hso driver (Thomas Graf) [633143 633144] {CVE-2010-3298}
+    
+    * 日 11月 21 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.9.1.el6]
+    - [fs] Do not mix FMODE_ and O_ flags with break_lease() and may_open() (Harshula Jayasuriya) [648408 642677]
+    - [fs] aio: check for multiplication overflow in do_io_submit (Jeff Moyer) [629450 629451] {CVE-2010-3067}
+    - [net] fix info leak from kernel in ethtool operation (Neil Horman) [646727 646728] {CVE-2010-3861}
+    - [net] packet: fix information leak to userland (Jiri Pirko) [649899 649900] {CVE-2010-3876}
+    - [net] clean up info leak in act_police (Neil Horman) [636393 636394] {CVE-2010-3477}
+    - [kernel] sys_semctl: fix kernel stack leakage (Danny Feng) [648723 648724] {CVE-2010-4083}
+    - [mm] Prevent Out Of Memory when changing cpuset's mems on NUMA (Larry Woodman) [651996 597127]
+    
+    * 四 10月 28 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.8.1.el6]
+    - [mm] remove false positive THP pmd_present BUG_ON (Andrea Arcangeli) [647391 646384]
+    
+    * 三 10月 27 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.7.1.el6]
+    
+    * 三 10月 20 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.6.1.el6]
+    - [block] fix a potential oops for callers of elevator_change (Jeff Moyer) [644926 641408]
+    
+    * 二 10月 19 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.5.1.el6]
+    - [net] Fix priv escalation in rds protocol (Neil Horman) [642899 642900] {CVE-2010-3904}
+    - [kernel] tracing: do not allow llseek to set_ftrace_filter (Jiri Olsa) [631625 631626] {CVE-2010-3079}
+    - [fs] xfs: properly account for reclaimed inodes (Dave Chinner) [642680 641764]
+    - [netdrv] wireless extensions: fix kernel heap content leak (John Linville) [628437 628438] {CVE-2010-2955}
+    - [netdrv] niu: buffer overflow for ETHTOOL_GRXCLSRLALL (Danny Feng) [632071 632072] {CVE-2010-3084}
+    - [mm] add debug checks for mapcount related invariants (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] move VM_BUG_ON inside the page_table_lock of zap_huge_pmd (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] compaction: handle active and inactive fairly in too_many_isolated (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] start_khugepaged after setting transparent_hugepage_flags (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] fix hibernate memory corruption (Andrea Arcangeli) [644037 642570]
+    - [mm] ksmd wait_event_freezable (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] khugepaged wait_event_freezable (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] unlink_anon_vmas in __split_vma in case of error (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] fix memleak in copy_huge_pmd (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] fix hang on anon_vma->root->lock (Andrea Arcangeli) [642679 622327 644037 642570]
+    - [mm] avoid breaking huge pmd invariants in case of vma_adjust failures (Andrea Arcangeli) [642679 622327 644037 642570]
+    
+    * 二 10月 12 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.4.1.el6]
+    - [scsi] fcoe: set default FIP mode as FIP_MODE_FABRIC (Mike Christie) [641457 636233]
+    - [scsi] libfc: adds flogi retry in case DID is zero in RJT (Mike Christie) [641456 633907]
+    - [kernel] prevent heap corruption in snd_ctl_new() (Jerome Marchand) [638485 638486] {CVE-2010-3442}
+    - [scsi] lpfc: lpfc driver oops during rhel6 installation with snapshot 12/13 and emulex FC (Rob Evers) [641907 634703]
+    - [fs] ext4: Always journal quota file modifications (Eric Sandeen) [641454 624909]
+    - [mm] fix split_huge_page error like mapcount 3 page_mapcount 2 (Andrea Arcangeli) [641258 640611]
+    - [block] Fix pktcdvd ioctl dev_minor range check (Jerome Marchand) [638088 638089] {CVE-2010-3437}
+    - [net] sctp: Fix out-of-bounds reading in sctp_asoc_get_hmac() (Jiri Pirko) [640461 640462] {CVE-2010-3705}
+    - [mm] Move vma_stack_continue into mm.h (Mike Snitzer) [641483 638525]
+    - [net] sctp: Do not reset the packet during sctp_packet_config() (Jiri Pirko) [637681 637682] {CVE-2010-3432}
+    - [mm] vmstat incorrectly reports disk IO as swap in (Steve Best) [641458 636978]
+    - [scsi] fcoe: Fix NPIV (Neil Horman) [641455 631246]
+    
+    * 日 10月 03 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.3.1.el6]
+    - [block] prevent merges of discard and write requests (Mike Snitzer) [639412 637805]
+    - [mm] remove "madvise" from possible /sys/kernel/mm/redhat_transparent_hugepage/enabled options (Larry Woodman) [636116 634500]
+    - [kernel] initramfs: Fix initramfs size calculation (Hendrik Brueckner) [637087 626956]
+    - [kernel] initramfs: Generalize initramfs_data.xxx.S variants (Hendrik Brueckner) [637087 626956]
+    - [block] add function call to switch the IO scheduler from a driver (Mike Snitzer) [633864 632631]
+    
+    * 三  9月 22 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.2.1.el6]
+    - [misc] make compat_alloc_user_space() incorporate the access_ok() (Xiaotian Feng) [634465 634466] {CVE-2010-3081}
+    - [x86] kernel: fix IA32 System Call Entry Point Vulnerability (Xiaotian Feng) [634451 634452] {CVE-2010-3301}
+    
+    * 四  9月 16 2010 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-71.1.1.el6]
+    
+    * 三  9月 01 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-71.el6]
+    - [fs] nfsd: initialize nfsd versions before creating svc (J. Bruce Fields) [628084]
+    - [fs] nfsd: fix startup/shutdown order bug (J. Bruce Fields) [628084]
+    
+    * 三  8月 25 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-70.el6]
+    - [x86] Disable AMD IOMMU by default (Matthew Garrett) [593787]
+    - [netdrv] Revert "iwlwifi: disable hardware scanning by default" (Stanislaw Gruszka) [625981]
+    - [fs] NFS: Fix an Oops in the NFSv4 atomic open code (Jeff Layton) [625718]
+    - [net] can: add limit for nframes and clean up signed/unsigned variables (Danny Feng) [625702] {CVE-2010-2959}
+    - [fs] aio: bump i_count instead of using igrab (Jeff Moyer) [626595]
+    
+    * 二  8月 24 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-69.el6]
+    - [mm] make stack guard page logic use vm_prev pointer (Mike Snitzer) [607859]
+    - [mm] make the mlock() stack guard page checks stricter (Mike Snitzer) [607859]
+    - [mm] make the vma list be doubly linked (Mike Snitzer) [607859]
+    - [mm] fix up some user-visible effects of the stack guard page (Mike Snitzer) [607859]
+    - [net] sched: fix some kernel memory leaks (Jiri Pirko) [624637] {CVE-2010-2942}
+    
+    * 一  8月 23 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-68.el6]
+    - [fs] ext4: fix one more tracing oops (Eric Sandeen) [619013]
+    - [netdrv] iwlwifi: disable aspm by default (John Linville) [611075]
+    - [x86] acpi: Update battery information on notification 0x81 (Matthew Garrett) [606388]
+    
+    * 五  8月 20 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-67.el6]
+    - [x86] acpi: Update battery information on notification 0x81 (Matthew Garrett) [606388]
+    - [mm] fix up some user-visible effects of the stack guard page (Mike Snitzer) [607859]
+    - [mm] fix page table unmap for stack guard page properly (Mike Snitzer) [607859]
+    - [x86] don't send SIGBUS for kernel page faults (Mike Snitzer) [607859]
+    - [mm] fix missing page table unmap for stack guard page failure case (Mike Snitzer) [607859]
+    - [mm] keep a guard page below a grow-down stack segment (Mike Snitzer) [607859]
+    - [fs] xfs: fix untrusted inode number lookup (Dave Chinner) [624860]
+    - [kernel] init, sched: Fix race between init and kthreadd (Gleb Natapov) [624329]
+    - [net] Fix IGMP3 report parsing (Aristeu Rozanski) [621431]
+    
+    * 二  8月 17 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-66.el6]
+    - [netdrv] be2net: maintain multicast packet count in driver (Ivan Vecera) [621287]
+    - [scsi] hpsa: don't use doorbel reset (Tomas Henzl) [612486]
+    - [x86] Fix the kdump kernel OOMs caused by passthrough mode setting (Bhavna Sarathy) [624059]
+    - [acpi] Force "pci=noacpi" on HP xw9300 (Prarit Bhargava) [615276]
+    - [mm] Revert mm-vmstat-Actively-update-vmstat-counters-in-low-memory-situations (Larry Woodman) [622328]
+    - [x86] Run EFI in physical mode to enable kdump on EFI-booted system (Takao Indoh) [593111]
+    - [fs] ext4: protect inode bitmap clearing w/ spinlock (Eric Sandeen) [623666]
+    - [scsi] libfc: call fc_remote_port_chkready under the host lock (Mike Christie) [623786]
+    - [x86] Ensure that we provide per-cpu ACPI support (Matthew Garrett) [623874]
+    - [fs] ext4: consolidate in_range() definitions (Eric Sandeen) [621829]
+    - [fs] ext4: fix NULL pointer dereference in tracing (Eric Sandeen) [619013]
+    - [block] O_DIRECT: fix the splitting up of contiguous I/O (Jeff Moyer) [622504]
+    
+    * 一  8月 16 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-65.el6]
+    - [fs] ext4: fix discard failure detection (Eric Sandeen) [608731]
+    - [x86] Avoid potential NULL dereference in pcc-cpufreq (Matthew Garrett) [623768]
+    - [scsi] bfa: vport create/delete fix (Rob Evers) [619226]
+    - [net] tcp: fix crash in tcp_xmit_retransmit_queue (Jerome Marchand) [618386]
+    - [build] Skip depmod when installing to non-standard INSTALL_MOD_PATH (Jon Masters) [609170]
+    - [scsi] increase flush timeout (Mike Christie) [605322]
+    - [x86] local_irq_save/restore when issuing IPI in early bootup (Prarit Bhargava) [602823]
+    
+    * 五  8月 13 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-64.el6]
+    - [kernel] Revert "[kernel] sched: Fix a race between ttwu() and migrate_task()" (Matthew Garrett) [620883]
+    - [fs] btrfs: fix checks in BTRFS_IOC_CLONE_RANGE (Eugene Teo) [617003] {CVE-2010-2537 CVE-2010-2538}
+    - [kernel] Makefile.build: make KBUILD_SYMTYPES work again (Don Zickus) [617749]
+    - [netdrv] iwlwifi: disable hardware scanning by default (Stanislaw Gruszka) [593566]
+    - [scsi] Revert: qla2xxx: Propogate transport disrupted status for cable pull conditions for faster failover (Chad Dupuis) [622041]
+    - [fs] xfs: don't walk AGs that can't hold inodes (Dave Chinner) [621044]
+    - [mmc] add Ricoh e822 support (Stanislaw Gruszka) [619900]
+    - [scsi] mvsas: fix hot plug handling and IO issues (David Milburn) [616178]
+    - [dm] mpath: enable discard support (Mike Snitzer) [619196]
+    - [block] update request stacking methods to support discards (Mike Snitzer) [619196]
+    - [dm] stripe: enable discard support (Mike Snitzer) [619196]
+    - [dm] stripe: optimize sector division (Mike Snitzer) [619196]
+    - [dm] stripe: move sector translation to a function (Mike Snitzer) [619196]
+    - [dm] error: return error for discards (Mike Snitzer) [619196]
+    - [dm] delay: enable discard support (Mike Snitzer) [619196]
+    - [dm] zero: silently drop discards (Mike Snitzer) [619196]
+    - [dm] split discard requests on target boundaries (Mike Snitzer) [619196]
+    - [dm] use dm_target_offset macro (Mike Snitzer) [619196]
+    - [dm] factor out max_io_len_target_boundary (Mike Snitzer) [619196]
+    - [dm] use common __issue_target_request for flush and discard support (Mike Snitzer) [619196]
+    - [dm] rename map_info flush_request to target_request_nr (Mike Snitzer) [619196]
+    - [dm] remove the DM_TARGET_SUPPORTS_DISCARDS feature flag (Mike Snitzer) [619196]
+    - [dm] introduce num_discard_requests in dm_target structure (Mike Snitzer) [619196]
+    
+    * 二  8月 10 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-63.el6]
+    - [fs] ext4: protect io completion lists with locking (Eric Sandeen) [621660]
+    - [trace] Packport new mm tracepoint Documentation to RHEL6 (Larry Woodman) [618305]
+    - [net] ethtool: Fix potential kernel buffer overflow in ETHTOOL_GRXCLSRLALL (Jiri Pirko) [608953] {CVE-2010-2478}
+    - [fs] update RWA_MASK, READA and SWRITE to match the corresponding BIO_RW_ bits (Jeff Moyer) [621693]
+    
+    * 二  8月 10 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-62.el6]
+    - [x86] ACPI/PM: Move ACPI video resume to a PM notifier (Dave Airlie) [615058]
+    - [kernel] sched: Fix set_cpu_active() in cpu_down() (Danny Feng) [620807]
+    - [dm] separate device deletion from dm_put (Mike Snitzer) [619199]
+    - [dm] prevent access to md being deleted (Mike Snitzer) [619199]
+    - [dm] ioctl: release _hash_lock between devices in remove_all (Mike Snitzer) [619199]
+    
+    * 五  8月 06 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-61.el6]
+    - [netdrv] r8169: disable PCIe ASPM (Michal Schmidt) [619880]
+    - [net] s2io: fixing DBG_PRINT() macro (Danny Feng) [619097]
+    - [trace] backport file writeback tracepoints from upstream to RHEL6 (Larry Woodman) [618305]
+    - [cgroups] fix API thinko (Alex Williamson) [615118]
+    - [cgroup] Revert: "workqueue: API to create a workqueue in cgroup" (Alex Williamson) [615118]
+    - [net] bonding: allow arp_ip_targets on separate vlans to use arp validation (Andy Gospodarek) [581657]
+    - [x86] Revert "[x86] kernel performance optimization with CONFIG_DEBUG_RODATA" (Aristeu Rozanski)
+    
+    * 五  8月 06 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-60.el6]
+    - [net] bridge: Fix IGMPv3 report parsing (Herbert Xu) [621431]
+    - [kernel] CRED: Fix get_task_cred() and task_state() to not resurrect dead credentials (Jiri Olsa) [620380]
+    - [net] bonding: set device in RLB ARP packet handler (Andy Gospodarek) [619450]
+    - [x86] Remove warning in p4-clockmod driver (Prarit Bhargava) [618415]
+    - [trace] Back port upstream mm/vmscan.c tracepoints to RHEL6 (Larry Woodman) [618305]
+    - [net] bridge: Fix skb leak when multicast parsing fails on TX (Jiri Pirko) [617505]
+    - [x86] Retract nmi-stacktrace patch (George Beshers) [598586]
+    - [fs] Fix for stuck recovery issue in GFS2 (Steven Whitehouse) [590878]
+    - [scsi] megaraid: fix sas expander issue (Tomas Henzl) [607930]
+    - [mm] Correctly assign the number of MIGRATE_RESERVE pageblocks (Andrea Arcangeli) [614427]
+    - [fs] return EINVAL when thawing unfrozen filesystems (Eric Sandeen) [601324]
+    - [fs] GFS2: Fix problem where try locks were trying too hard (Steven Whitehouse) [585299]
+    - [scsi] bnx2i: Fix iscsi connection cleanup (Mike Christie) [616939]
+    - [scsi] bfa: fix sysfs crash while reading error_frames stats (Rob Evers) [594882]
+    - [netdrv] tun: avoid BUG, dump packet on GSO errors (Herbert Xu) [616845]
+    - [kernel] cmdline disable real time scheduler (George Beshers) [607587]
+    - [fs] ext4: re-inline ext4_rec_len_(to|from)_disk functions (Eric Sandeen) [522808]
+    - [netdrv] be2net: include latest upstream fixes (Ivan Vecera) [617187]
+    
+    * 三  8月 04 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-59.el6]
+    
+    * 二  8月 03 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-58.el6]
+    - [scsi] Update lpfc version for 8.3.5.17 driver release (Rob Evers) [612235]
+    - [scsi] Fix endian conversion for BlockGuard in IOCB response (Rob Evers) [612235]
+    - [scsi] Fixed a driver discovery issue where driver was unable to discover a target after Eveready back link bounce test (Rob Evers) [612235]
+    - [scsi] Update lpfc version for 8.3.5.16 driver release (Rob Evers) [612235]
+    - [scsi] Fixed BlockGuard endian conversion problem for supporting PowerPC EEH (Rob Evers) [612235]
+    - [scsi] Fixed VLAN ID 0xFFF set to reg_fcfi mailbox command on FCF empty FCF VLAN bitmap (Rob Evers) [612235]
+    - [scsi] Update lpfc version for 8.3.5.15 driver release (Rob Evers) [612235]
+    - [scsi] Fixed a race condition causing FLOGI issued from dual processes (Rob Evers) [612235]
+    - [scsi] Fix bug with ct response data not being sent with sli4 (Rob Evers) [612235]
+    - [scsi] Fixed RoundRobin FCF failover due to mis-interpretation of kernel find_next_bit (Rob Evers) [612235]
+    - [scsi] Enhanced round-robin FCF failover algorithm to re-start on new FCF async event (Rob Evers) [612235]
+    - [scsi] Clear Ignore Reg Login Flag when purging mailbox queue (Rob Evers) [612235]
+    - [scsi] Fix for ELS commands stuck on txq (Rob Evers) [612235]
+    - [scsi] Fix bug with unsolicited CT event command not setting a flag (Rob Evers) [612235]
+    - [scsi] fcoe: remove check for zero fabric name (Mike Christie) [614264]
+    - [scsi] libfc: Add retry logic to lport state machine when receiving LS_RJT (Mike Christie) [614264]
+    - [scsi] lpfc Update from 8.3.5.13 to 8.3.5.14 FC/FCoE (Rob Evers) [603808]
+    - [scsi] IO error on SuperTrak EX4650 (Muuhh IKEDA) [593969]
+    - [kernel] workqueue: API to create a workqueue in cgroup (Michael S. Tsirkin) [615118]
+    - [cgroup] Add an API to attach a task to current task's cgroup (Michael S. Tsirkin) [615118]
+    
+    * 二  8月 03 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-57.el6]
+    - [mm] avoid stalling allocations by introducing watermark_wait (Rik van Riel) [589604]
+    - [mm] scale nr_rotated to balance memory pressure (Rik van Riel) [619384]
+    - [mm] fix anon memory statistics with transparent hugepages (Rik van Riel) [619384]
+    - [pci] avoid compiler warning in quirks.c (Alex Williamson) [619525]
+    - [pci] Fix build if quirks are not enabled (Alex Williamson) [619525]
+    - [pci] add Intel 82599 Virtual Function specific reset method (Alex Williamson) [619525]
+    - [pci] add Intel USB specific reset method (Alex Williamson) [619525]
+    - [pci] support device-specific reset methods (Alex Williamson) [619525]
+    - [kernel] Documentation: Update memory-hotplug documentation (Steve Best) [612579]
+    - [kernel] Update the node sysfs code (Steve Best) [612579]
+    - [kernel] Allow memory_block to span multiple memory sections (Steve Best) [612579]
+    - [kernel] Add section count to memory_block (Steve Best) [612579]
+    - [kernel] Add new phys_index properties (Steve Best) [612579]
+    - [kernel] Move the find_memory_block() routine up (Steve Best) [612579]
+    - [fs] nfsd: minor nfsd_svc() cleanup (Jeff Layton) [599675]
+    - [fs] nfsd: move more into nfsd_startup() (Jeff Layton) [599675]
+    - [fs] nfsd: just keep single lockd reference for nfsd (Jeff Layton) [599675]
+    - [fs] nfsd: clean up nfsd_create_serv error handling (Jeff Layton) [599675]
+    - [fs] nfsd: fix error handling in __write_ports_addxprt (Jeff Layton) [599675]
+    - [fs] nfsd: fix error handling when starting nfsd with rpcbind down (Jeff Layton) [599675]
+    - [fs] nfsd4: fix v4 state shutdown error paths (Jeff Layton) [599675]
+    - [mm] page allocator: Update free page counters after pages are placed on the free list (Andrea Arcangeli) [614427]
+    - [mm] page allocator: Drain per-cpu lists after direct reclaim allocation fails (Andrea Arcangeli) [614427]
+    - [mm] vmstat: Actively update vmstat counters in low memory situations (Andrea Arcangeli) [614427]
+    - [kernel] mem-hotplug: fix potential race while building zonelist for new populated zone (John Villalovos) [581557]
+    - [kernel] mem-hotplug: avoid multiple zones sharing same boot strapping boot_pageset (John Villalovos) [581557]
+    - [kernel] cpu/mem hotplug: enable CPUs online before local memory online (John Villalovos) [581557]
+    - [mm] remove khugepaged young bit check (Andrea Arcangeli) [615381]
+    
+    * 五  7月 30 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-56.el6]
+    - [fs] GFS2: Backup plan for "vmalloc is slow" (Steven Whitehouse) [619331]
+    - [scsi] sg: fix bio leak with a detached device (Matthew Garrett) [619103]
+    - [block] md: fix lock ordering problem (Doug Ledford) [616103]
+    - [fs] sysfs: add attribute to indicate hw address assignment type (Stefan Assmann) [614786]
+    - [netdrv] iwlwifi: fix scan abort (Stanislaw Gruszka) [619686]
+    - [fs] ext4: fix potential NULL dereference while tracing (Eric Sandeen) [619013]
+    - [netdrv] igb: Fix Tx hangs seen when loading igb with max_vfs > 7 (Stefan Assmann) [617214]
+    - [pci] Revert "[pci] update bridge resources to get more big ranges in PCI assign unssigned" (Shyam Iyer) [617007]
+    - [netdrv] cnic: Fix context memory init on 5709 (Stanislaw Gruszka) [616952]
+    - [ata] ata_piix: fix locking around SIDPR access (David Milburn) [608542]
+    - [md] Fix md raid partition detection update (Doug Ledford) [607477]
+    - [x86] kernel performance optimization with CONFIG_DEBUG_RODATA (Danny Feng) [557364]
+    - [netdrv] Revert "[Fedora] [e1000] add quirk for ich9" (Andy Gospodarek) [613196]
+    - [block] cfq: always return false from should_idle if slice_idle is set to zero (Jeff Moyer) [616904]
+    - [block] cfq/jbd: Fix fsync performance for small files (Jeff Moyer) [578515]
+    
+    * 四  7月 29 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-55.el6]
+    - [kernel] Add -Werror and WAR for bogus array bounds warnings (Prarit Bhargava) [603733]
+    - [pci] Remove pci_bus_dump_resources() (Prarit Bhargava) [613972]
+    - [fs] CIFS: Compile fix for malicious redirect fix (David Howells) [612136] {CVE-2010-2524}
+    
+    * 二  7月 27 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-54.el6]
+    - [block] Disable async multicore raid xor function (Doug Ledford) [596490]
+    - [kernel] taint: Add mark_hardware_unsupported() (Prarit Bhargava) [600509]
+    - [kernel] panic: Allow warnings to set different taint flags (Prarit Bhargava) [600509]
+    - [kernel] taint: Add taint padding and TAINT_HARDWARE_UNSUPPORTED (Prarit Bhargava) [600509]
+    - [mm] disable transparent hugepages by default on small systems (Rik van Riel) [618444]
+    - [net] Kernel lockups with bonding and IPV6 (Shyam Iyer) [614240]
+    - [x86] ACPI: Improve C3 residency (Matthew Garrett) [583792]
+    - [x86] cpufreq: pcc driver should check for pcch method before calling _OSC (Matthew Garrett) [616908]
+    - [x86] Add PCC Cpufreq driver (Matthew Garrett) [465354]
+    - [x86] Disable IOMMU graphics on Cantiga chipset (John Villalovos) [602207]
+    - [fs] vfsmount: pad for future fanotify support (Eric Paris) [320631]
+    - [ipmi] Run a dummy command before submitting a new command (Matthew Garrett) [616089]
+    - [block] mmc: Avoid hangs with mounted SD cards (Matthew Garrett) [615318]
+    - [md] Fix md raid partition detection (Doug Ledford) [607477]
+    - [ipmi] Make sure drivers were registered before unregistering them (Matthew Garrett) [601376]
+    
+    * 一  7月 26 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-53.el6]
+    - [fs] xfs: track AGs with reclaimable inodes in per-ag radix tree (Dave Chinner) [617035]
+    - [fs] xfs: convert inode shrinker to per-filesystem contexts (Dave Chinner) [617035]
+    - [mm] add context argument to shrinker callback (Dave Chinner) [617035]
+    - [net] netlink: bug fix: don't overrun skbs on vf_port dump (Andy Gospodarek) [609635]
+    - [net] add missing header needed for sunrpc tracepoints (Steve Dickson) [567741]
+    - [tty] fix tty->pgrp races (Jiri Olsa) [586022] {CVE-2009-4895}
+    - [scsi] Log msg when getting Unit Attention (Mike Christie) [585432]
+    - [scsi] be2iscsi: Fix for 64K data (Mike Christie) [608795]
+    - [cgroups] Fix device cgroup not allowing access to a partition (Vivek Goyal) [589662]
+    - [audit] fix for audit misreporting return code on amd64 if we had to reschedule (Alexander Viro) [604993]
+    - [x86] Fix ioremap() so will boot on IA-32 system with PAE (John Feeney) [607029]
+    - [netdrv] macvtap: Limit packet queue length (Herbert Xu) [614119]
+    - [mm] ksmd and khugepaged freezing (Andrea Arcangeli) [617430]
+    - [pci] Allow read/write access to sysfs I/O port resources (Alex Williamson) [616174]
+    - [netdrv] improve ipv6 pkt throughput with TSO (John Feeney) [613770]
+    - [netdrv] ixgbe: use GFP_ATOMIC when allocating FCoE DDP context from the dma pool (Andy Gospodarek) [614243]
+    - [netdrv] ixgbe: properly toggling netdev feature flags when disabling FCoE (Andy Gospodarek) [614243]
+    - [scsi] fcoe: remove vlan ID from WWPN (Neil Horman) [611974]
+    - [fs] xfs: fix corruption case for block size < page size (Dave Chinner) [581432]
+    - [fs] xfs: unregister inode shrinker before freeing filesystem structures (Dave Chinner) [607750]
+    - [fs] ext4: Fix buffer dirtying in data=journal mode (Eric Sandeen) [602251]
+    - [fs] ext3: Fix buffer dirtying in data=journal mode (Eric Sandeen) [602251]
+    
+    * 二  7月 20 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-52.el6]
+    - [mm] Rename ramzswap to zram in documentation (Jerome Marchand) [578641]
+    - [mm] Rename ramzswap to zram in code (Jerome Marchand) [578641]
+    - [mm] Rename ramzswap files to zram (Jerome Marchand) [578641]
+    - [mm] ramzswap: Support generic I_O requests (Jerome Marchand) [578641]
+    - [mm] ramzswap: Handler for swap slot free callback (Jerome Marchand) [578641]
+    - [mm] swap: Add swap slot free callback to block_device_operations (Jerome Marchand) [578641]
+    - [mm] swapfile: Add flag to identify block swap devices (Jerome Marchand) [578641]
+    - [mm] ramzswap: Remove backing swap support (Jerome Marchand) [578641]
+    - [fs] jbd2: Fix I/O hang in jbd2_journal_release_jbd_inode (Steve Best) [607254]
+    - [fs] GFS2: rename causes kernel Oops (Robert S Peterson) [614642]
+    - [ipmi] Provide kipmid_max_busy_us parameter to cap CPU usage (Shyam Iyer) [609156]
+    - [kernel] kprobes: "repz ret" causes bad EIP value crash (Dave Anderson) [607215]
+    - [pci] panic on access to hot-removed device's proc fs (Don Zickus) [612024]
+    - [pci] don't reassign to ROM res if it is not going to be enabled (Peter Bogdanovic) [612950]
+    - [x86] nmi: limit hrtimer to lapic or ioapic mode (Don Zickus) [581722]
+    - [netdrv] bnx2x: Don't report link down if has been already down (Stanislaw Gruszka) [610311]
+    - [netdrv] mac80211: improve error checking if WEP fails to init (John Linville) [608704]
+    - [netdrv] ath9k: cleanup init error path (John Linville) [610224]
+    - [mm] memcontrol: never oom when charging huge pages (Andrea Arcangeli) [608996]
+    - [mm] memcontrol: prevent endless loop with huge pages and near-limit group (Andrea Arcangeli) [608996]
+    
+    * 二  7月 20 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-51.el6]
+    - [mm] mmu notifier index huge spte fix (Andrea Arcangeli) [606131]
+    - [x86] Update x86 MCE code part 2 (Prarit Bhargava) [580587]
+    - [kernel] execshield: respect disabled randomization (Roland McGrath) [605516]
+    - [scsi] mpt2sas: Fix to use sas device list instead of enclosure list (Tomas Henzl) [599049]
+    - [kernel] disable kmemleak by default for -debug kernels (Jason Baron) [612244]
+    
+    * 四  7月 15 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-50.el6]
+    - [net] CHECKSUM: header export and fixup (Michael S. Tsirkin) [605555]
+    - [pci] iommu/intel: Disable IOMMU for graphics if BIOS is broken (Adam Jackson) [593516]
+    - [fs] xfs: remove block number from inode lookup code (Jiri Pirko) [607031]
+    - [fs] xfs: rename XFS_IGET_BULKSTAT to XFS_IGET_UNTRUSTED (Jiri Pirko) [607031]
+    - [fs] xfs: validate untrusted inode numbers during lookup (Jiri Pirko) [607031]
+    - [fs] xfs: always use iget in bulkstat (Jiri Pirko) [607031]
+    - [igb] avoid platform reset and MCE with DCA (Stefan Assmann) [572732 606687]
+    - [netdrv] enic: Replace LRO with GRO (Andy Gospodarek) [609635]
+    - [net] decreasing real_num_tx_queues needs to flush qdisc (Andy Gospodarek) [609260]
+    - [net] sched: qdisc_reset_all_tx is calling qdisc_reset without qdisc_lock (Andy Gospodarek) [609260]
+    - [fs] inotify: send IN_UNMOUNT events (Eric Paris) [580825]
+    - [fs] inotify: fix inotify oneshot support (Eric Paris) [614595]
+    - [scsi] Allow FC LLD to fast-fail scsi eh by introducing new eh return (Hendrik Brueckner) [606365]
+    - [x86] efi: Fill all reserved memmap entries if add_efi_memmap specified (George Beshers) [607386]
+    
+    * 三  7月 14 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-49.el6]
+    - [fs] xfs: prevent swapext from operating on write-only files (Jiri Pirko) [605162] {CVE-2010-2226}
+    - [net] netfilter: add CHECKSUM target (Michael S. Tsirkin) [605555]
+    - [pci] iommu/intel: Disable IOMMU for graphics if BIOS is broken (Adam Jackson) [593516]
+    - [netdrv] igb: drop support for UDP hashing w/ RSS (Stefan Assmann) [613782]
+    - [mm] fix swapin race conditions (Andrea Arcangeli) [606131]
+    - [crypto] authenc: Add EINPROGRESS check (Stanislaw Gruszka) [604611]
+    - [fs] inotify: don't leak user struct on inotify release (Stanislaw Gruszka) [592399 604611]
+    - [x86] amd: Check X86_FEATURE_OSVW bit before accessing OSVW MSRs (Stanislaw Gruszka) [604611]
+    - [kernel] profile: fix stats and data leakage (Stanislaw Gruszka) [604611]
+    - [mm] hugetlbfs: kill applications that use MAP_NORESERVE with SIGBUS instead of OOM-killer (Stanislaw Gruszka) [604611]
+    - [dma] dma-mapping: fix dma_sync_single_range_* (Stanislaw Gruszka) [604611]
+    - [hwmon] hp_accel: fix race in device removal (Stanislaw Gruszka) [604611]
+    - [net] ipv4: udp: fix short packet and bad checksum logging (Stanislaw Gruszka) [604611]
+    
+    * 二  7月 13 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-48.el6]
+    - [scsi] SCSI: Retry commands with UNIT_ATTENTION sense codes to fix ext3/ext4 I/O error (Stanislaw Gruszka) [604610]
+    - [scsi] Enable retries for SYNCRONIZE_CACHE commands to fix I/O error (Stanislaw Gruszka) [604610]
+    - [x86] acpi power_meter: acpi_device_class "power_meter_resource" too long (Stanislaw Gruszka) [604610]
+    - [kernel] kgdb: don't needlessly skip PAGE_USER test for Fsl booke (Stanislaw Gruszka) [604610]
+    - [kernel] initramfs: handle unrecognised decompressor when unpacking (Stanislaw Gruszka) [604610]
+    - [x86] Disable large pages on CPUs with Atom erratum AAE44 (Stanislaw Gruszka) [604610]
+    - [x86] x86-64: Clear a 64-bit FS/GS base on fork if selector is nonzero (Stanislaw Gruszka) [604610]
+    - [netdrv] p54pci: fix bugs in p54p_check_tx_ring (Stanislaw Gruszka) [604610]
+    - [netdrv] dm9601: fix phy/eeprom write routine (Stanislaw Gruszka) [604610]
+    - [block] ensure jiffies wrap is handled correctly in blk_rq_timed_out_timer (Stanislaw Gruszka) [604610]
+    - [serial] 8250_pnp: add Fujitsu Wacom device (Stanislaw Gruszka) [604610]
+    - [block] raid6: fix recovery performance regression (Stanislaw Gruszka) [604610]
+    - [fs] procfs: fix tid fdinfo (Stanislaw Gruszka) [604610]
+    - [mm] hugetlb: fix infinite loop in get_futex_key() when backed by huge pages (Stanislaw Gruszka) [604610]
+    - [kernel] flex_array: fix the panic when calling flex_array_alloc() without __GFP_ZERO (Stanislaw Gruszka) [604610]
+    - [netdrv] mac80211: remove bogus TX agg state assignment (Stanislaw Gruszka) [604610]
+    - [ata] libata: fix locking around blk_abort_request() (Stanislaw Gruszka) [604610]
+    - [block] dm ioctl: return uevent flag after rename (Mike Snitzer) [609591]
+    - [block] dm ioctl: make __dev_status return void (Mike Snitzer) [609591]
+    - [block] dm ioctl: remove __dev_status from geometry and target message (Mike Snitzer) [609591]
+    - [dm] dm-replicator: Fix replicator_ctr() error path (Heinz Mauelshagen) [612743]
+    
+    * 一  7月 12 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-47.el6]
+    - [x86] eeepc-laptop: disable cpu speed control on EeePC 701 (Stanislaw Gruszka) [604608]
+    - [x86] gart: Disable GART explicitly before initialization (Stanislaw Gruszka) [604608]
+    - [netdrv] r8169: clean up my printk uglyness (Stanislaw Gruszka) [604608]
+    - [input] wacom: switch mode upon system resume (Stanislaw Gruszka) [604608]
+    - [fs] eCryptfs: Decrypt symlink target for stat size (Stanislaw Gruszka) [604608]
+    - [netdrv] e1000e: stop cleaning when we reach tx_ring->next_to_use (Stanislaw Gruszka) [604608]
+    - [kernel] sched: Fix a race between ttwu() and migrate_task() (Stanislaw Gruszka) [604608]
+    - [fs] ecryptfs: fix error code for missing xattrs in lower fs (Stanislaw Gruszka) [604608]
+    - [pci] fix nested spinlock hang in aer_inject (Stanislaw Gruszka) [604608]
+    - [fs] ecryptfs: fix use with tmpfs by removing d_drop from ecryptfs_destroy_inode (Stanislaw Gruszka) [604608]
+    - [scsi] add scsi target reset support to scsi ioctl (Stanislaw Gruszka) [604608]
+    - [fs] quota: Fix possible dq_flags corruption (Stanislaw Gruszka) [604608]
+    - [fs] fix NFS4 handling of mountpoint stat (Stanislaw Gruszka) [604608]
+    - [x86] amd-iommu: Use helper function to destroy domain (Stanislaw Gruszka) [604608]
+    - [hwmon] sht15: Fix sht15_calc_temp interpolation function (Stanislaw Gruszka) [604608]
+    - [hwmon] sht15: Properly handle the case CONFIG_REGULATOR=n (Stanislaw Gruszka) [604608]
+    - [ata] libata: disable NCQ on Crucial C300 SSD (Stanislaw Gruszka) [604608]
+    - [fs] ext3: Don't update the superblock in ext3_statfs() (Stanislaw Gruszka) [604608]
+    - [kernel] resource: move kernel function inside __KERNEL__ (Stanislaw Gruszka) [604608]
+    - [fs] ext3: journal all modifications in ext3_xattr_set_handle (Stanislaw Gruszka) [604608]
+    - [video] backlight: mbp_nvidia_bl - add five more MacBook variants (Stanislaw Gruszka) [604608]
+    - [hid] fix oops in gyration_event() (Stanislaw Gruszka) [604608]
+    - [ata] pata_ali: Fix regression with old devices (Stanislaw Gruszka) [604608]
+    - [hwmon] lis3: fix show rate for 8 bits chips (Stanislaw Gruszka) [604608]
+    - [cgroup] freezer: Fix buggy resume test for tasks frozen with cgroup freezer (Stanislaw Gruszka) [604608]
+    - [kernel] genirq: Force MSI irq handlers to run with interrupts disabled (Stanislaw Gruszka) [604608]
+    - [fs] fat: fix buffer overflow in vfat_create_shortname() (Stanislaw Gruszka) [604608]
+    - [netdrv] mlx4: add dynamic LRO disable support (Amerigo Wang) [584359]
+    - [netdrv] s2io: add dynamic LRO disable support (Amerigo Wang) [584359]
+    - [fs] writeback: limit write_cache_pages integrity scanning to current EOF (Dave Chinner) [602490]
+    - [fs] xfs: remove nr_to_write writeback windup. (Dave Chinner) [602490]
+    - [fs] writeback: pay attention to wbc->nr_to_write in write_cache_pages (Eric Sandeen) [602490]
+    
+    * 一  7月 12 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-46.el6]
+    - [fs] ext4: stop issuing discards if not supported by device (Eric Sandeen) [608731]
+    - [block] dm: only initialize full request_queue for request-based device (Mike Snitzer) [595393]
+    - [block] dm: prevent table type changes after initial table load (Mike Snitzer) [595393]
+    - [dm] skip second flush if request unsupported (Mike Snitzer) [612014]
+    - [dm] only ignore -EOPNOTSUPP for empty barrier requests (Mike Snitzer) [612014]
+    - [dm] snapshot: implement a merge method for snapshot origin (Mike Snitzer) [612375]
+    - [dm] snapshot: test chunk size against both origin and snapshot sector size (Mike Snitzer) [612375]
+    - [dm] snapshot: open origin before exception store initialization (Mike Snitzer) [612375]
+    - [dm] snapshot: iterate both the origin and snapshot devices (Mike Snitzer) [612375]
+    - [block] dm: support discard if at least one underlying device supports it (Mike Snitzer) [612014]
+    - [block] dm: support discard for multiple devices (Mike Snitzer) [612014]
+    - [block] dm: clear the discard flag if the device loses discard capability (Mike Snitzer) [612014]
+    - [block] dm: check that target supports discard just before submitting request (Mike Snitzer) [612014]
+    - [scsi] convert discard to REQ_TYPE_FS instead of REQ_TYPE_BLOCK_PC (Mike Snitzer) [610054]
+    - [scsi] fix leak in scsi_setup_discard_cmnd error path (Mike Snitzer) [610054]
+    - [scsi] remove unused free discard page in sd_done (Mike Snitzer) [610054]
+    - [scsi] add sd_unprep_fn to free discard page (Mike Snitzer) [610054]
+    - [block] implement an unprep function corresponding directly to prep (Mike Snitzer) [610054]
+    - [block] don't allocate a payload for discard request (Mike Snitzer) [610054]
+    - [fs] ext4: move aio completion after unwritten extent conversion (Christoph Hellwig) [589985]
+    - [fs] direct-io: move aio_complete into ->end_io (Christoph Hellwig) [589985]
+    - [fs] nfsd: nfsd_setattr needs to call commit_metadata (Christoph Hellwig) [593652]
+    - [net] netfilter: remove config option NF_CT_ACCT completely (Jiri Pirko) [578476]
+    - [net] Revert "[net] bonding: make bonding support netpoll" (Andy Gospodarek) [604672]
+    - [scsi] stex: fix inconsistent usage of max_lun (David Milburn) [593255]
+    - [kernel] sched: Kill migration thread in CPU_POST_DEAD event in migration_call, instead of CPU_DEAD (Steve Best) [604846]
+    - [tracing] ftrace: fix function_graph livelock under kvm (Jason Baron) [596653]
+    - [block] dm: mpath fix NULL pointer dereference when path parameters missing (Mike Snitzer) [607242]
+    - [dm] dm-replicator: mandatory API change for replicator_resume(), replicator_dev_resume() and reference count fix calling dm_table_get_md() (Heinz Mauelshagen) [594922]
+    - [mm] fix khugepaged startup race (Andrea Arcangeli) [612217]
+    - [mm] add robustness to pmd_same checks (Andrea Arcangeli) [607650]
+    - [mm] Fix vmalloc slow down (Steven Whitehouse) [583026]
+    
+    * 一  7月 12 2010 Aristeu Rozanski <arozansk@redhat.com> [2.6.32-45.el6]
+    - [fs] NFSv4: Fix an embarassing typo in encode_attrs() (Steve Dickson) [560786]
+    - [fs] NFSv4: Ensure that /proc/self/mountinfo displays the minor version number (Steve Dickson) [560786]
+    - [fs] NFSv4.1: Ensure that we initialise the session when following a referral (Steve Dickson) [560786]
+    - [fs] SUNRPC: Fix a re-entrancy bug in xs_tcp_read_calldir() (Steve Dickson) [560786]
+    - [fs] nfs4: use mandatory attribute file type in nfs4_get_root (Steve Dickson) [560786]
+
+=Others=
+*这里有个关于内核开发2010的“年历”：　http://www.linuxuser.co.uk/opinion/the-kernel-column-96-with-jon-masters-2010-in-review/
+*想体验FreeBSD的同学，这是个好的起点，这是一个只能运行在VMware上的FreeBSD安装好的映象：　http://www.virtualbsd.info/

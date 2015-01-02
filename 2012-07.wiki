@@ -1,0 +1,88 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.11.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.8.2.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.11.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.2.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.2.1 changelog|详细变更列表]]====
+
+=Upstream=
+==网络子系统==
+#引入两个用于抑制bufferbloat效应的“调度器”：Codel和Fair Queue Codel。我们提到过Bufferbloat：网络中过多的缓冲造成了难以接受的传输延迟，甚至可能超过TCP的重传超时。网络中的缓冲用于吸收网络中的突发流量，简单地减少缓冲长度并不能解决问题，因为，特别是网络刚刚启动的时候，缓冲队列变长往往是正常现象，这时的延迟也不会有大的影响。但如果延迟连续保持在高位，就不太正常了。Codel的工作机制就立足于此，如果它发现延迟持续保持高位，就会丢包防止缓冲队列长度过度增长。
+#支持RFC5827: TCP Early Retransmit（ＥＲ）。Google的开发者观察到他们的HTTP响应多数只有7.5KB左右，或者说只有5-6个TCP段，因为没有足够数据的重复确认，无法利用TCP的快速重传机制快速恢复丢包事件。而ER的目标就是改进这个情况下的ＴＣＰ恢复效果，它降低了触发快速重传的重复确认数量（从３变变成１或者２）。Google还做了一些小的修正：如果SACK证实只是乱序不是丢包，就不启动ER；ER启动引入了一个小的延迟，如果报文只是稍稍延迟了一些，这个机制可以减少重传的数量。
+#合并TCP connection repair。这个我们以前介绍过，就是说可以不关闭ＴＣＰ连接，但将它迁移到其他机器上继续处理，细节不再详细解释了，可以参考[[内核月报2012-05#TCP_connection_repair |这里]]。
+#Tteaming驱动支持负载均衡，e1000e和R8169驱动添加新硬件支持。
+
+==文件系统与存储==
+#ext4。合并了metadata的CRC32校验和功能补丁，我们以前简单[[内核月报2011-12#Improving_ext4:_bigalloc.2C_inline_data.2C_and_metadata_checksums|提起]]过。但Tso提醒说，这个功能目前还只是实验性质，只限开发人员实验，而且如果打开了这个功能，旧版本内核只能使用read-only模式挂载文件系统。
+#btrfs。针对写入元数据可能的延迟尖峰优化。增加错误统计功能，这可以让管理员判断是否需要更换已经不可靠的硬件。
+#其他：Device mapper允许用户使用thin provisoning访问存储池的元数据，这在实现增量备份、存储池迁移、合并快照和异步备份中都有用武之地；Fuse，支持punch hole功能，这可以让用户告知内核某段存储区域内的数据已经不再需要了。
+==核心系统==
+#合并uprobe，这可能是有些人望眼欲穿的功能。有了它，perf和systemtap都可能探测用户空间的进程了——用后脚跟想一想，都能了解，这会是一个多么令人兴奋的功能，众发行版爷们，backport吧，辛苦你们了。什么，你还没有感觉？看看这里的例子吧：http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=654443e20dfc0617231f28a07c96a979ee1a0239　
+#[x86]增加系统调用kcmp，用于比较两个任务的各种内核对象是否是共享的，比如打开文件、内存描述等。这是OpenVZ社区提供的一个补丁，是checkpoint-restore功能的必需组件之一。
+#合并Eric Biederman的改进user namespace功能。这个以前LWN介绍过，但我漏掉了她：本来UID/GID检查对于内核来说是件简单的事情，但引入了container以后，许多事情都在变化。虽然之前有些解决方案，但都不完美。Eric的这个方案很有灵活性：他／她引入了两个新概念：kernel uid和kernel gid。内核在做安全检查时使用这两个“ＩＤ”，而不是通常的uid/gid。用管理员来决定如何将uid/gid映射到kernel uid/kernel gid。更详细的LWN介绍：http://lwn.net/Articles/491310/
+#seccomp：允许使用BPF过滤系统调用。这在实现安全sandbox时特别有用，事实上，Ubuntu 12.04 LTS上的Chrome浏览器已经开始使用这个功能了。
+#合并frontswap和CMA。这两个补丁的确是已经纠结了不短的时间，我们也以前也介绍过，不再重复了，可以参考：
+##https://lwn.net/Articles/454795/
+##https://lwn.net/Articles/486301/
+##或者之前的内核月报：[[内核月报2011-08#Transcendent_memory_in_a_nutshell |这个]]和[[内核月报2011-06#A_reworked_contiguous_memory_allocator.28CMA.29|那个]]
+
+==材料来源==
+*LWN
+#http://lwn.net/Articles/498116/
+#http://lwn.net/Articles/498693/
+#http://lwn.net/Articles/500212/
+*H-Online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-Linux-3-5-Part-1-Networking-1625047.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-5-Part-2-Filesystems-and-storage-1630816.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-5-Part-3-Architecture-1634054.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-5-Part-4-Drivers-1635851.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-5-Part-5-Infrastructure-1635017.html
+*http://kernelnewbies.org/Linux_3.5
+*这是CSDN上关于3.5的另一个中文文档：http://sd.csdn.net/a/20120724/2807644.html
+
+=文章摘要=
+
+==Missing the AF_BUS==
+　　http://lwn.net/Articles/504970/
+
+　　D-BUS作为一种可靠IPC机制已经成为了Linux桌面系统上的事实标准，目前它使用domain socket和一个“中继路由进程“，对D-BUS的性能优化从未停止。额外上下文切换导致的高延迟和无法有效处理高优先级消息的缺点，使得开发者希望将引入新的“地址族”AF_BUS集成进内核中。测试表明，并入内核的D-BUS的吞吐量和延迟都有翻倍的改进。之前已经尝试过修改unix domain socket，但修改被该子系统维护者拒绝了。但目前看来仍然不太乐观，David Miller表示：“我怀疑IP的多播功能完全可以满足这个需求”，并且，“我们不会在内核里添加一个只是为某些特别用户服务的完整地址族实现”。Vincent回应说，已经测试过IP多播实现，但它无法传递文件描述符和“credentials”，而且配置IP往往需要先交换D-BUS消息。Vincert也得到了一些其他开发者的支持，称这个需求并不“特别”，它已经出现在许多场合了。无论如何，未来很可能会有类似于AF_BUS之类的一个多播协议合并到内核中，现在的问题是“what, when, how”。
+
+==Leaping seconds and looping servers==
+　　http://lwn.net/Articles/504744/
+
+　　上个月茶余饭后扯淡的一个重要谈资就是内核的闰秒处理了。除了某些redhat的旧内核可能崩溃的问题外，upstream的内核也没有逃掉：不少人都观察到了闰秒之后系统负载增长了许多。原因是这样的：内核中记录时间的数据结构中并没有表达闰秒的地方，因此在增加闰秒时需要特别调整这些数据结构。而很多定时器并不直接使用“绝对“时钟而使用相对的时间间隔，这样，在定时器代码中就应该对闰秒做额外的检查，但问题是这样的检查之前被删掉了！对于许多应用来说，定时器的一次提前触发并不是什么问题，但有些定时器则不然，他们会反复启动自己，这样的后果就是它们反复地被快速唤醒，于是系统负载就出现了观察到的尖峰现象。解决方案就是增加这个检查，虽然有些细节需要处理，但世界应该已经恢复和平了。
+
+==TCP small queues==
+　　http://lwn.net/Articles/507065/
+
+　　又是一个针对bufferbloat问题的补丁，来自于Eric Dumazet。我们已经知道CoDel可以缩短路由器中的队列长度，而发送端的网卡队列可以使用byte limit queue机制实现。但TCP的发送队列则还没有一个机制可以有效控制。Eric的这个补丁填补了这个空白。
+
+　　协议栈本身已经在考虑了给定套接字上等待发送的数据，这个值保存在struct sock的sk_wmem_alloc字段上。所以，实现这个限制很简单，只要在主发送函数（tcp_write_xmit()）中检查已经超过阀值即可。更困难的问题是什么时间可以再次开放队列“窗口”。Eric的做法是让修改sk_buff的“析构方法”，唯一的问题，这个析构方法可能在会在协议栈中很深的地方调用，那时可能已经持有了某些锁，因此不能直接向队列中加入报文。解决方案是使用tasklet推后处理。测试表明，这个补丁有效减少了传输路径上的报文数，同时也没有影响吞吐量。
+
+=其他有趣链接=
+#Redhat Enterprise Linux 7 Roadmap，里面有很多有意思的信息哦 http://www.h-online.com/open/slideshow/bilderstrecke_1631968.html?back=1631791;back_page=1;image=1
+#30 Linux Kernel Developers in 30 Weeks https://www.linux.com/news/special-feature/linux-developers
+#Linux 3.6 Kernel Adds EFI Handover Protocol http://www.phoronix.com/scan.php?page=news_item&px=MTE0NzU
+#FreeBSD 9.1 beta1 http://lists.freebsd.org/pipermail/freebsd-stable/2012-July/068830.html
+#Benchmark for Solaris 11 http://www.phoronix.com/scan.php?page=article&item=oracle_solaris11_ubuntu12&num=1
+#GCC 4.8 To Improve Diagnostics Abilities GCC 4.8 To Improve Diagnostics Abilities
+#Another JITed Python http://www.phoronix.com/scan.php?page=news_item&px=MTEzMDQ
+#E17，等了你快10年了吧？！ http://www.h-online.com/open/news/item/E17-developers-set-sights-on-an-official-release-1634691.html

@@ -1,0 +1,137 @@
+=鸣谢=
+感谢伯瑜（马涛）同学对ext4文件系统内容的贡献。
+
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+无更新
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.11.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.9.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.11.1 changelog|详细变更列表]]====
+
+=Upstream=
+无重要版本发布
+
+==材料来源==
+*LWN
+#https://lwn.net/Articles/518275/
+#https://lwn.net/Articles/518711/
+#https://lwn.net/Articles/519883/
+
+=文章摘要=
+==How 3.6 nearly broke PostgreSQL==
+*https://lwn.net/Articles/518329/
+
+　　最近有两个关于3.6内核的焦点事件，其中之一是Nikolay Ulyanitsky报告说PostgreSQL在这个版本的内核下性能下降了20%左右，这再次让内核的任务调度子系统走入了人们的视线。
+
+　　经过一系列排查，最后把问题锁定在了一个由Mike Galbraith提交的一个优化负载均衡的补丁上。任务均衡的目标是尽量保持“迁移任务的最小代价”和“任务的最大吞吐量”完美平衡——通过调度域的概念，优先在“超线程兄弟”间迁移任务，因为这样所有cache都是共享的；其次在core内迁移任务，因为这样中级cache也会是共享的；最后才考虑在不同packages间迁移。但随着同一个package内的处理器数量越来越多，查找idle处理器的开销也越来越大，Mike的补丁试图解决这个问题：把处理器两两配对，互为buddy，当一个任务需要迁移时只对当前处理器的buddy进行迁移条件检查，不再检查其他处理器，这个方法有效地限制了任务跨packages的迁移，也减少了任务在处理器间的往复（bouncing）调度，从而提高了效率。Mike测试表明这个补丁有着很好的性能表现，所以很快就进入了3.6内核。
+
+　　但金无足赤——PostgreSQL的行为特征，给buddy方法上了一课。PostgreSQL使用了自己的spinlock及其冲突调度实现，虽然这个设计带来了额外的性能提升，但对底层行为的依赖也更强了。Mike补丁的行为是限制了任务的可能运行处理器，想象一下，如果赢得处理器的任务依赖前一个被抢占任务所持有的锁，就会带来不良的性能影响，特别地，如果被抢占的是PostgreSQL dispatcher，那么就会拖慢所有PostgreSQL workers。
+
+　　解决方案就是八仙过海了：Linus提议说Mike的方法是虽然降低查找idle处理器的代价，但也减少了查找范围，而我们的目标应该是前者；另一个点子是加大调度粒度，就是让任务多执行一会儿，显然，这对系统的响应时间是有创伤的；Ingo提出可以用启发式方法特殊对待dispatcher，避免它被其他任务抢占，但这种方法难于通用化，一旦开了这个口子，“特权进程”可能越来越多；另一种可选的简单方法是让用户进程告知内核它是个特殊进程，但这其实只是把复杂性推给了用户空间而已。目前还没有得到广泛认可的方法，讨论中。
+
+==The new visibility of RCU processing==
+*https://lwn.net/Articles/518953/
+
+　　如果你已经尝鲜跑了一阵3.6内核了的话，可能会发现有时rcu_sched、rcu_preempt 甚至还有 rcu_bh 这几个“进程”吃掉了可观的ＣＰＵ使用率，那么两个自然的问题就来了：
+
+　　第一个问题回答起来不难：这些进程是干什么的？这三个“进程”其实是内核线程，它们是用来处理RCU宽限期（GP，Grace Period）的。回忆一下，GP的定义是说在全部处理器上已经没有临界区访问RCU保护的数据结构了，这样RCU的写者（Updater）可以安全地执行必要的清理／释放操作了。之前这些处理是放在软中断上下文的，现在移动到这三个内核线程中，所以，被细心的你们发现了，亲。因此，你们观察到的ＣＰＵ占用其实并不是新内核额外引入的，只是它们从软中断中移动到了内核线程中。这么移动的原因是需要让这种处理成为可抢占的，实际上我们已经观察到过因为处理ＧＰ而出现的高达二百微秒以上的响应延迟。
+
+　　第二个问题复杂一些：为什么会吃掉这么多ＣＰＵ呢？好吧，这是个论述题，全面回答有４点：
+#RCU机制在内核里的大量使用，造成了GP数量非常庞大。例如，１０分钟的hackbench测试会产生大约一百万个GP，大约需要３０多秒时间，即每个ＧＰ需要３０多个微秒，每个ＧＰ的花费并不多，但工作量非常可观。而这些工作量原来几乎都算在了内核线程ksoftirqd的头上。
+#每个ＧＰ的代价并不是固定的，它取决于写者的行为。同时，也和处理器的数量有关，但后者这种增长比较缓慢，默认地，每增加１６个处理器才会有额外的工作需要做，这个行为也可以通过配置调整。
+#在强行平静状态（force quiescent states）下，idle处理器越多，RCU需要做得的工作越多，反之，越繁忙的系统ＲＣＵ的负载反而越低。原因是出于节能考虑，RCU不能干扰idle的处理器，所以RCU必须在每个GP时探测所有per-CPU数据结构的idle程度，这不可避免地带来了额外的cache miss。
+#最后，这种代价还与CPU频率、内存系统性能、虚拟化代价等等有关。观察到的每个GP代价从15到100微秒不等。在有上千个处理器的系统内，有可能会达到数百个微秒甚至毫秒级别，在这种系统里，单个GP内的写者数量恐怕也是个更加巨大的数字。
+
+　　一句话总结：请淡定，这些内核线程的CPU占有率并不是问题，只是把晚上的三个桃改在早晨吃了，这样对身体更有好处。
+
+==EPOLL_CTL_DISABLE and API design==
+*https://lwn.net/Articles/520012/
+*https://lwn.net/Articles/520198/
+
+　　epoll的API估计是已经地球人都知道了。Paton Lewis最近提交了个补丁解决掉了一个微妙的问题，看下面的例子：
+
+#线程１检查它保存的fd N的状态，发现不是“ready”状态，就决定要释放掉对应的数据结构。这时，线程２抢占了它。
+#线程２调用的epoll_wait()返回，发现fd N其中有数据可读，设置fd N对应数据结构中的状态为“ready”。这时，线程１抢占了它。
+#线程１释放fd N对应的数据结构，并使用EPOLL_CTL_DEL从epoll()中删除它。
+
+　　于是，fd N上的数据丢失了。并且，fd N可能是被多个线程使用，因此EPOLL_CTL_DEL可能是因为其他线程正在操作的原因而等待任意长的时间。
+
+　　Paton给出的方案经过了一些讨论，最后引入了一个新epoll()操作，EPOLL_CTL_DISABLE，其实是借用了epoll()内部的spinlock达到的目标。在介绍这个API的语义之前，先说一下使用它的前提条件：
+
+#用户进程应该对每个fd设置一个"delete-when-done"标志，默认为false。在当某线程需要通知这个fd要被清理掉时设置为true。并且，还需要mutex之类的机制保护访问这个数据结构的临界区。
+#调用epoll_ctl() 增加／修改这个fd时，使用EPOLLONESHOT标志。
+#在上面的1、３之间调用epoll_ctl(epfd, EPOLL_CTL_DISABLE, fd, NULL) 。
+
+　　EPOLL_CTL_DISABLE提供两种语义：
+
+#如果fd上已经设置了某些就绪事件标志，这意味着，在上次调用epoll_ctl()增加或者修改这个fd的事件之后，还没有其他线程调用epoll_wait()，这时EPOLL_CTL_DISABLE会清理掉这些“就绪事件标志”，并把这个fd从就绪事件链表中删掉，然后返回0。这时，调用者知道没有其他线程在操作这个fd，于是就可以放心地释放掉这个fd对应的数据结构。
+#在fd中没有任何就绪事件标志，这意味着自上次调用epoll_ctl()增加或者修改这个fd的事件之后，其他线程调用epoll_wait()清理了它们，这时EPOLL_CTL_DISABLE返回-1，并设置errno=-EBUSY。这时，调用者知道其他线程正在处理这个fd，可以设置“delete-when-done”标志，从而通知其他线程在完成处理后释放掉对应的数据结构。
+
+　　真ＴＭ绕，而且还增加了额外的EPOLL_CTL_ADD/MOD，这是我的第一感受。为毛要这么复杂？保持兼容性！这也带来了一系列关于如何设计API的讨论，这里只列举部分讨论内容：
+
+#涉及到kernel/user的API加大Review力度，个人感觉，其实和没说差不多，说给谁听呢？
+#如果某些操作涉及到了一个不需要使用的参数，务必对它的值作出明确要求，EPOLL_CTL_DEL参数的历史够荒唐的，有些版本要求为NULL，有些版本又要求为非空值，我乐个去，随机值还不行，真有些“内核心，海底针” 的感脚。
+#与上面的问题相似，还要小心对不使用的标志位空间做些出明确要求。
+
+　　对关于“API设计”有兴趣的同学，可以参考一下后面那个链接。
+　
+
+==Ext4 data corruption trouble [Updated]==
+*https://lwn.net/Articles/521022/
+''' 本主题由伯瑜（马涛）同学贡献 '''
+
+　　最近ext4社区中的某位同学（Nix)报告了一个很吓人的问题，题目是"Apparent serious progressive ext4 data corruption bug in 3.6.3 (and other stable branches?)"，他报告说他的机器重新启动后出现了一些错误，"JBD2: Spotted dirty metadata buffer (dev = dm-5, blocknr = 0). There's a risk of filesystem corruption in case of system crash.",lwn上面的这篇文章率先介绍了一开始的分析结果是当mount/umount很快的时候可能会有data corruption... 更不幸的是这个消息很快被Phoronix, and Slashdot竞相转载，一时间人心恍惶。
+
+　　但是最终的结果呢？是这位仁兄Nix使用了与众不同的mount option：journal_async_commit并采用了journal checksum,然后Ted的某个patch修改了inode bitmap却没有对这个bitmap写日志，于是杯具发生了。和这篇文章最初的分析已经有很大的不同了，感兴趣的同学可以自行google前面提到的邮件题目。这个问题的真正fix已经进入主线（http://marc.info/?l=linux-ext4&m=135162528829535&w=2 ），相信很快会进入各个stable分支。
+
+　　另两个参考链接：
+
+#http://www.h-online.com/open/news/item/Stable-Linux-kernel-hit-by-ext4-data-corruption-bug-Update-1736110.html
+#http://www.phoronix.com/scan.php?page=news_item&px=MTIxNDQ
+
+==Small-task packing==
+*https://lwn.net/Articles/520857/
+
+　　任务调度器长期以来都在平衡着吞吐量和响应能力这两个指标，但随着移动设备和大规模数据中心的演进，节能也成为了另一个需要考虑的因素。从节能的角度上来讲，就是想让任务在尽可能“集中”的处理器上运行，这样其他处理器就可以进入节能状态了。Vincent Guittot最近提交了补丁就在向这个方向迈进，补丁意图是将“微任务”移动到到特定处理器集上运行：
+
+　　微任务，指的是那些可运行时间相对比较短（少于25%）的任务。如果把这种任务分布在许多处理器上，就会造成虽然不怎么利用处理器但能源消耗却不见少的现象。第一步，便是找到这种类型的任务。虽然upstream代码里还没有这种功能，但Paul Turner的per-entity load tracking patch set却能做到这一点，这一砣补丁可以获取每个调度实体（entity）对系统负载的贡献程度，可喜的是，这个补丁短期内就可能会合并到upstream中。
+
+　　那么，如何设定这个“处理器集”呢？借助于sched domain的概念，其实不需要做太多的工作，目前的sched domain关注于cache的使用情况。那么再增加个一个维度也难度不大：如果两个处理器共享一条“power line”，那么就认为这两个cpu是一对buddy，buddy术语其实不太合适，因为这种buddy关系是单向的——这是在系统初始化时根据处理器编号（从大到小的单向关系）和power line特征建立起的cpu链，例如在下图中，CPU0和CPU1有各自独立的power line，而CPU2和CPU3是共享power line的：
+
+[[file:power_line_cpu_chain.png]]
+
+　　当发现要唤醒一个“微任务”时先要判断一下是否需要迁移到buddy处理器上：如果buddy处理器空闲到一定程度，就启动迁移动作，否则正常执行唤醒。这样，这些“微任务”会慢慢地都集中在buddy cpu链的小编号端，从而达到上述目标。Vincent的测试表明，在不影响吞吐量的前提下，大约节能1/3，虽然在实际场景下应该不会有这么多，但也很可观了，这个补丁的前途光明。
+
+==The 2012 realtime minisummit==
+*https://lwn.net/Articles/520704/
+
+　　这是2012年１０月１８号召开的14th Real Time Linux Workshop的会议摘要。我只选择了其中我以为最有价值的部分，完整的信息请参考原链接：
+
+#softirq。因为去掉了目前10种softirq之间的锁，所以现在可以把softirq的工作移动到内核线程中了，而且互无影响。但这个修改还需要更多的测试，尤其的，网络子系统重度依赖于softirq上下文，如果能够印证网络子系统功能和性能正常，才认为是基本可以接受这项修改。其他子系统也对softirq有一些依赖，但一般都可以比较容易的移到内核线程上下文内。Rostedt甚至在另一个话题中提出对于网络子系统可以使用ENAPI（Even Newer API）：驱动使用线程化的中断处理，对网卡的poll操作直接在中断处理函数中完成，但只是如果这个方法被证实可行，那么驱动作者们又要面临着一次比较大的变动。
+#SLUB。因为最近SLUB的开发者在核心分配器实现了无锁化，并且不必关闭中断和抢占，这个是针对NUMA环境的优化，那么同理也应该对实时环境下有所帮助。如果移植SLUB的工作量不大，那么Gleixner可能会在rt代码中放弃SLAB了。因为设计目标的缘故，SLOB并不考虑之列。
+#CPU isolation。这实际上是“Adaptive NOHZ（ https://lkml.org/lkml/2011/8/15/245 ）”的补丁一些进展更新。虽然我们可以通过设置调度亲和性让某些处理器专门执行用户空间代码（当然，前提是这些进程自己不进入内核），但这些处理器仍然要做些与时钟／RCU有关的工作。Gleixner指出在HPC的条件下，定时器本身的执行代价并不大，但这些代码对cache的副作用可能会造成大约3%的性能损失，其余的讨论就是一些关于如何完善这个补丁的内容了。
+#此外，还有一些关于bit spinlock、work queue的讨论。
+
+=其他有趣链接=
+#30 Linux Kernel Developers in 30 Weeks，这次包括我喜欢的Steven Rostedt和大牛HPA，哈　https://www.linux.com/news/special-feature/linux-developers
+#X86/ARM Emulator　http://www.codeproject.com/Articles/478527/X86-ARM-Emulator
+#NetBSD 6.0 released http://mail-index.netbsd.org/netbsd-announce/2012/10/17/msg000160.html
+#JLLVM -  a Java version of LLVM Core  http://tcloud.sjtu.edu.cn/wiki/index.php/User%3ALiuhaots%3AJLLVM
+#An Interview with Brian Kernighan on C and The C Programming Language http://www.informit.com/articles/article.aspx?p=1960359
+#WinRT internals http://arstechnica.com/features/2012/10/windows-8-and-winrt-everything-old-is-new-again/
+#The Performance Between GCC Optimization Levels http://www.phoronix.com/scan.php?page=article&item=gcc_47_optimizations&num=1
+#Not All Linux Users Want To Toke On LLVMpipe http://www.phoronix.com/scan.php?page=news_item&px=MTIxMTg

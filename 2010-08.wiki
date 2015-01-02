@@ -1,0 +1,153 @@
+== RHEL5 ==
+内核更新至 2.6.18-194.11.3，一个最值得我们注意的更新就是ＲＥＤＨＡＴ反向移植了刚刚修复stack overflow的补丁。下面摘录一些可能对我们有用的changelog:
+* 194.11.3 (RHEL内核的修正版本号)
+** [mm] accept an abutting stack segment (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+*2.6.18-194.11.2
+** [mm] pass correct mm when growing stack (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+** [mm] fix up some user-visible effects of stack guard page (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+** [mm] fix page table unmap for stack guard page properly (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+** [mm] fix missing unmap for stack guard page failure case (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+** [mm] keep a guard page below a grow-down stack segment (Jiri Pirko) [607857 607858] {CVE-2010-2240}
+*194.10.1.el5
+**[message] mptsas: fix disk add failing due to timeout (Rob Evers) [612539 542892]
+**[fs] nfs: fix bug in nfsd4 read_buf (Jiri Olsa) [612034 612035] {CVE-2010-2521}
+**[net] tcp: fix rcv mss estimate for lro (Stanislaw Gruszka) [613900 593801]
+*194.7.1
+**[x86] grab atomic64 types from upstream (Glauber Costa) [601080 570824]
+*194.6.1
+**[net] neigh: fix state transitions via Netlink request (Jiri Pirko) [600215 485903]
+**[mm] fix hugepage corruption using vm.drop_caches (Larry Woodman) [599737 579469]
+**[xen] set hypervisor present CPUID bit (Paolo Bonzini) [599734 573771]
+*194.4.1
+** [block] cfq-iosched: fix IOPRIO_CLASS_IDLE accounting (Jeff Moyer) [588219 574285]
+** [block] cfq-iosched: async queue allocation per priority (Jeff Moyer) [588219 574285]
+** [block] cfq-iosched: fix async queue behaviour (Jeff Moyer) [588219 574285]
+** [block] cfq-iosched: propagate down request sync flag (Jeff Moyer) [588219 574285]
+** [block] introduce the rq_is_sync macro (Jeff Moyer) [588219 574285]
+** [fs] vfs: fix LOOKUP_FOLLOW on automount symlinks (Jeff Layton) [567815 567816] {CVE-2010-1088}
+** [fs] fix kernel oops while copying from ext3 to gfs2 (Abhijith Das) [586008 555754] {CVE-2010-1436}
+*194.3.1
+**[net] bnx2: fix lost MSI-X problem on 5709 NICs (John Feeney) [587799 511368]
+*194.1.1
+**[net] bnx2: avoid restarting cnic in some contexts (Andy Gospodarek) [581148 554706]
+**[x86_64] fix floating point state corruption after signal (Oleg Nesterov) [580841 560891]
+**[misc] kernel: fix elf load DoS on x86_64 (Danny Feng) [560552 560553] {CVE-2010-0307}
+*191
+**[block] cfq: kick busy queues w/o waiting for merged req (Jeff Moyer) [570814]
+**[x86_64] xen: fix missing 32-bit syscalls on 64-bit Xen (Christopher Lalancette) [559410]
+**[net] bnx2: update firmware and version to 2.0.8 (Andy Gospodarek) [561578]
+**[mm] prevent severe performance degradation hang fix (Dave Anderson) [544448]
+*190:
+**[security] require root for mmap_min_addr (Eric Paris ) [518143]
+**[mm] xen: make mmap() with PROT_WRITE 
+**[net] netfilter: allow changing queue length via netlink (Steve Best) [562945]
+*187
+**[net] iptables: fix routing of REJECT target packets (Jiri Olsa) [548079]
+**[mm] prevent performance hit for 32-bit apps on x86_64 (Larry Woodman) [544448]7
+** [mm] prevent hangs during memory reclaim on large systems (Larry Woodman) [546428]
+*183
+**[misc] oprofile support for nehalme ep processors (John Villalovos)
+*182
+**[net] ipv4: fix possible invalid memory access (Prarit Bhargava) [541213]
+*181
+**[fs] make NR_OPEN tunable (Eric Sandeen)
+**[net] ipv4: fix an unexpectedly freed skb in tcp (Amerigo Wang) [546402]
+*180
+**[net] bnx2: fix frags index (Flavio Leitner) [546326]
+*178
+**[nfs] fix a deadlock with lazy umount (Ian Kent) [489931]
+*177
+**[xen] implement fully preemptible page table teardown
+*176:
+**[xen] cd-rom drive does not recognize new media (Miroslav Rezanina ) [221676]
+**[fs] pipe.c null pointer dereference (Jeff Moyer ) [530939]
+**[ipmi] fix ipmi_si modprobe hang (Tony Camuso ) [507402]
+**[net] fix race in data receive/select (Amerigo Wang ) [509866]
+*175
+* [security] require root for mmap_min_addr (Eric Paris ) [518143]
+*173
+* [security] require root for mmap_min_addr (Eric Paris ) [518143]
+*171
+** [security] require root for mmap_min_addr (Eric Paris ) [518143]
+** [net] AF_UNIX: deadlock on connecting to shutdown socket (Jiri Pirko )
+* 170
+** syncookies: support for TCP options via timestamps
+** ipv4: ip_append_data handle NULL routing table 
+** fix spinlock performance issue on large systems
+* 167
+** kthreads: kthread_create vs kthread_stop() race
+
+== RHEL6 == 
+*RHEL6的内核可以在redhat的FTP上找到，我发现他并没有使用官方内核默认的SLUB。回想一下，这应该也是意料之中的事情。SLUB在超多处理器的机器上优势明显，企业级的，还是保守一些吧。
+*Fedora已经集成了Ksplice啦，这很可能说明，在RHEL7，甚至RHEL6的之后的更新版本中，会集成ksplice了。ksplice，就是那个可以不重启机器就可以更新内核的神奇东东。这里有篇文章：http://www.ibm.com/developerworks/aix/library/au-spunix_ksplice/index.html?ca=dgr-lnxw07Ksplicedth-AIX
+
+==Upstream ==
+
+* lwn.net有篇关于新的OOM killer的介绍，但我觉得还不如任震宇同学之前在cloud-kernel邮件列表中总结得好，所以摘录震宇的邮件如下，
+	
+	 Copyright(c) by zhenyu.ren :)
+        1）最直接的方法当然是vm.overcommit_memory为2，完全disable Linux的overcommit功能。不过这种方法对Linux上运行的程序能
+             分配到的虚存有很大限制，不鼓励
+        2）第二直接的是修改/proc/$pid/oom_adj防止重要的进程被杀，还可以定义进程被杀的order。Oom_adj的值的范围是[-17,15]，值
+             越高越可能被OOM killer杀，而-17表示该进程不会被OOM killer考虑。被killer挑中的进程是基于badness分数的，该分数反映 
+             在/proc/$pid/oom_score上（动态变化）。比如在我的单机上，pangu_chunkserver某时刻的
+               renzhyu@r01d05042.yh.aliyun.com $ cat /proc/30251/oom_score
+               29565
+               renzhyu@r01d05042.yh.aliyun.com $ cat /proc/30251/oom_adj
+               0
+        3）Evgeniy Polyakov提出了name-based solution。在这个补丁中，出现在/proc/sys/vm/oom_victim（RHEL5没有这个feature）中的
+             名字的进程会最先死。但是这种方案有它的局限性：Task name不是真实名字的可靠表示，因为task name会被进程名字段截尾。
+              而且执行程序的符号链接也可以有不同的名字。这种方案一次只能指定一个名字，而可能有多个进程有相同的名字，但是二进制并
+              不同
+        4）Nikanth Karthikesan贡献了oom_killer controller，提供了系统内存紧张时对被杀进程的控制。补丁引入了一个带oom.priority字段
+             (64位无符号型)的OOM控制组(cgroup)，该字段值最高的进程会被选中杀死。使用它需要先mount补丁引入的OOM伪文件系统，将
+             一些进程的PID以及priority写入不同的文件里来实现保护以及杀人。这个方案没有满足cpuset用户。比如有两个cpusets A和B，如果
+             某A中的某进程的oom.priority最高，它就会在B的内存紧张时被杀掉。可A并没有达到OOM的条件。这需要另外一个设计来搞定OOM  
+             killer。这个讨论的一个有趣的结果是在用户空间处理OOM情况。内核发送通知给用户空间，应用程序以drop它的用户空间cache为回
+             应。如果还不能是否足够的内存或者程序忽略内核发来的释放内存的请求，内核就用OOM来解决问题。Kosaki Motohiro开发的
+             mem_notify就是这样做的
+        5）mem_notify补丁说是能够完全避免OOM killer。当内存资源紧张时，很可能进程有内存用在为提高性能的cache上，这些内存是可以
+             被释放的。毕竟，损失点性能总比冒着被OOM毙掉的危险要好。但现在还没有办法知道内核对内存压力的感受。这个补丁让感兴趣
+             的程序能够监控/dev/mem_notify文件，当内存开始紧张时能得到通知。/dev/mem_notify是个字符设备，可读时即是内存紧张的信
+             号。所以感兴趣的程序可以用poll或这select来监控这个fd；或者可以用FASYNC flag来让系统在该设备可读的时候发送SIGIO信号。这
+             样进程就能释放内存了.如果这种方式释放的内存足够多，内核就不必调用OOM killer了。
+        6）2.6.24里已经有了一个sysctl标志oom_kill_allocating_task，意思是设置它的话，那么就杀掉触发OOM的那个进程而不是扫盲系统＋评
+            分来选取牺牲者
+        7）马上就要出炉的2.6.36已经包含了David Rientjes的OOM killer rewrite patch，增加或者改变了一些规则，比如不要杀那些与触发OOM
+             的进程不在同一个内存domain的进程、先杀最高分的子进程、内存分配针对low zone时尽量不杀人、新的“forkbomb penalty”启发式算
+             法、基于进程使用的available memory比例而不是进程占用内存或者运行时间来重写badness()
+     
+*此外，目前为止2.6.36-rc3比较有意思的更新有以下几点，详细的解释，在2.6.36放出时再来吧：
+**NOHZ的CPU的IDLE负载均衡模型（modal），改变为推送式，see, linux-2.6.git commit 83cd4fe27ad8446619b2e030b171b858501de87d
+**lockup_detector/fsnotiry/workqueue的实现大幅修整。
+**允许为非当前进程setrlimit，估计Fuxi的同学会比较喜欢这个～ rlimits功能还有其他一些变化。
+**增加usleep[_range] timer
+**解掉与waitid()系统调用有关的一个信息泄漏漏洞。
+**改进mutex自旋时的scalability，见linux-2.6.git commit 9d0f4dcc5c4d1c5dd01172172684a45b5f49d740
+	
+* ZFS，虽说金无足赤，但这东东仍然可以号称是史上最NB的文件系统。好消息是Linux就要有Native的ZFS文件系统支持了？！ 但与illmous的硬伤编译器类似，我觉得CDDL是ZFS的硬伤。我通篇没有找到他们是如何解决掉CDDL与GPLv2之间的冲突的。而fuse-zfs，fuse无论是在性能上，还是在设计上，还都没有准备好在使用高负载产品环境上。所以，个人觉得，ZFS for Linux？！唉...... 详细的URL，http://www.phoronix.com/scan.php?page=article&item=zfs_linux_coming&num=1
+
+* 内存管理/安全: 2010.8.12 在栈映射边界处增加了一个哨兵页面，这样，如果栈溢出，就会引发SIGBUS信号。而以前的行为是SIGSEGV。背景信息是修复一个栈溢出导致可以执行任意代码的安全漏洞，这个bug近来很炒得很火，真没想到Linux还可以酱紫，有如此傻冒的bug，看来，对Linux的安全性不能掉以轻心啊。RHEL的内核也有这个漏洞，Redhat已经有了补丁（但是在ＦＴＰ里还下载不到），安全的同学也许需要关注一下。背景信息可以在这里找到：http://www.invisiblethingslab.com/resources/misc-2010/xorg-large-memory-attacks.pdf 
+
+我不再跟踪Linux内核RC版本的更新（正式的内核更新仍会加以介绍），转而定期跟踪每个子系统的git仓库变化，最近比较关注TCP/IP协议栈，下面是 net-2.6.git上 net/ipv4的从2010.1 - 2010.4 的重要修改记录，但原则上不包括netfilter的变化，下期补充上 2010.5 以后的：
+    
+#2010.4.27 加速udp接收路径。解决掉因为另一个补丁引入了额外的spin lock需求。这样，整个UDP接收路径上就只有一次spin lock了。
+#2010.4.26 TCP: 在有接收到数据时，不发送保活探测（keepalive probes），这是RFC1122的要求。
+#2010.4.16 Receive Flow Steering（RFS），我们以前提到过，这里不再重复了。接下来，2010.4.27还有一个补丁，使得RFS不再局限于TCP/IP。
+#2010.4.13 多个独立多播路由表实例支持，这样，可以有很好地支持多播策略路由了。
+#2010.4.11 net: sk_dst_cache 上使用spin_lock + RCU，而不是rw_lock。这样，对于reader来说，更加轻量级，memory footprint也更小了。
+#2010.4.8 udp: 解掉单播RX路径的优化补丁的一个bug，该优化的原理先查找长度短的表（冲突可能更低些）。    
+#2010.3.21 ipv4: 只要PMTU不过期，就不会丢掉被重定向过的路由缓冲，防止TCP在PMTU不允许的路径上反复重传。
+#2010.3.16 NET_DMA: 周期性释放套接字缓冲区（sk_buff）。使用NET_DMA时，如果用户指定了一个比较大的RCVLOWAT（例如两端都设成512KB），用户发一次大型的读操作（large read），传输就可能会停顿下来，因为NET_DMA试图延迟大量的memcpy操作，等到tcp_recvmsg()返回时才会执行这些操作。这很可能导致TCP接收窗口保持为0的状态。周期性的异步释放操作，可以解决这个问题。
+#2010.3.18 TCP: 根据RFC5082的要求，在接收到的ICMP包上检查TTL，在GTSM所保护的会话中，这提高了针对伪造ICMP包的安全性。
+#2010.3.4 TCP/UDP：在sk_add_baclog()内增加内存限制检查。
+#2010.2.18 net: 在瘦TCP连接上，启用线性超时机制，避免指数退避，改善延迟。
+#2010.2.18 net: 在瘦TCP连接上，更快地激活“快速重传”机制，即收到第一个重复ACK，就启动之。目标也是改善延迟。
+#2010.2.10 tcp: 解决掉ICMP-RTO计算之前的冲突：确保TCP在三路握手之后有一个非零的RTT估计。当前，如果没有使用TCP timestamp选项，是TCP监听端会得到0值的srtt， rttvar 和 rto。如"Revert RTO on ICMP destination unreachable"(f1ecd5d9e7366609d640ff4040304ea197fbc618)的介绍，在启用反转RTO功能（"Revert RTO on ICMP destination unreachable"，f1ecd5d9e7366609d640ff4040304ea197fbc618）时，这会导致错误计算RTO，从而出现巨量重传。例如，这可以在某些“先行响应（responds first）”，然后拒绝“目标不可达错误”之后的所有包服务器（如SMTP）上得到验证，一般地，这会导致服务器的softirq负载快速上升（在某些测试上最高达到30%/socket）。
+#2010.2.3 netfilter: 连接跟踪：支持“连接跟踪模板（conntrack template）"。
+#2010.1.23 IP: 在启用连接跟踪时，也会发送ICMP "Fragment Reassembly Timeout" 消息。
+#2010.1.18 ipv4: 允许免费ARP（gratuitous ARP）请求更新ARP缓冲。之前，只有免费ARP（gratuitous ARP）响应会更新ARP缓冲。这有利于降低首次通信时的延迟。
+#2010.1.17 tcp: 统计SYN-ACK 超时和重传信息。
+#2010.1.11 tcp: 实现RFC5082中的Generalized TTL Security Mechanism（GTSM）。这是一个针对BGP上DDos攻击的轻量级安全机制。BSD内核已经实现这些功能了，Cisco的描述如下：http://www.cisco.com/en/US/docs/ios/12_3t/12_3t7/feature/guide/gt_btsh.html。但是，这个补丁有 bug，2010.3.9 的 net-2.6.git: bb134d5d9580fc7b945e3bca3c4b263947022966 修复之。
+== Others ==
+*这里有砣文章解释HyberThreads，挺容易看懂的　http://content.dell.com/us/en/enterprise/d/large-business/thread-cores-which-you-need.aspx

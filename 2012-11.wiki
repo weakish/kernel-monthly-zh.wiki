@@ -1,0 +1,233 @@
+=鸣谢=
+*C55x ( http://weibo.com/chenbaozi ) 提供了reservation engine model的详细注释
+*《LCE: Realtime, present and future》，由承刚（秦承刚）同学提供
+*感谢含黛（沙正菊）同学审核内存管理相关内容
+
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.20.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.16.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.20.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.14.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.11.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.14.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.7-rc7，离正式发布已经不远了。
+
+==材料来源==
+*LWN
+#https://lwn.net/Articles/518275/
+#https://lwn.net/Articles/518711/
+#https://lwn.net/Articles/519883/
+*H-online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-1-Filesystems-storage-1750000.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-2-Networking-1752099.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-3-Infrastructure-1755953.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-4-Drivers-1757358.html
+
+=文章摘要=
+==A potential NUMA scheduling solution==
+*http://lwn.net/Articles/522093/
+
+　　我们分别在以下几期月报里介绍过Peter Zijlstra的sched/numa和Andrea Arcangeli的AutoNUMA，这是两个试图优化NUMA内存与调度行为补丁：
+#[[内核月报2012-09#NUMA_scheduling|内核月报2012-09]]
+#[[内核月报2012-04#AutoNUMA:_the_other_approach_to_NUMA_scheduling|内核月报2012-04]]
+#[[内核月报2012-03#Toward_better_NUMA_scheduling|内核月报2012-03]]
+　　两位作者仍然没有达成一致：Peter说AutoNUMA滥用了任务调度器，增加了过多的内存负担并且不可接受地拉慢了调度策略。Andrea则认为sched/numa根本不能很好的工作，尤其是在处理较大的作业时，如果没有开发者或者系统管理员手工调整效果欠佳，讨论越来越有火药味了。
+
+　　在一段时间的沉默期之后，Peter发出一版新的numa/core补丁：大部分是sched/numa补丁的演进，并宣称已经达到可以合并到upstream的状态。与sched/numa不同的是home node的实现方式：在负载均衡时新补丁通过增加“阻尼”使进程保持在home node上，并且试图把错位的进程拉回到home node上。这个补丁还提供了一个开关，可以在唤醒休眠进程时把错位的进程直接拉回到home node上唤醒，但这个行为默认是关闭的，Peter声称这个功能过于激进了。这个补丁也吸收了一下AutoNUMA的想法，例如在page结构上增加last_nid字段记录最后一次访问的NUMA结点；同时，也包括扫描内存过程，但扫描步骤是发生于页面所在进程上下文（强制页面异常）中，而不是专门的内核线程。扫描页面的数量取决于进程的运行时间，时间越长，扫描得越多，如果运行时间太短，甚至根本不会扫描。
+
+　　我们留意到，虽然Peter在新补丁里以Suggested-by和Based-on-idea-by的方式肯定了Andrea的工作，但这也意味着这个补丁里并没有Andrea的代码，并且Andrea也保持了沉默。在缺少信息的前提下，我们还难以判断下面会发生什么。
+
+　　嗯嗯，明显，有点不愉快，这里。
+
+==NUMA in a hurry==
+*http://lwn.net/Articles/524977/
+
+　　11月6号，Mel Gorman，另一个MM领域的大牛在邮件列表发出一串补丁，“Foundation for automatic NUMA balancing"，简称为"balancenuma"。他说，目前几种NUMA调度机制补丁都难以证明强于对方，因此试图构建一个基础架构以便于试验不同的策略。他也实现了一个最简策略，"Migrate On Reference Of pte_numa Node (MORON)”，即如果NUMA hinting机制发现有跨结点引用内存就立刻迁移页面。即便是如此简单的策略，也比目前的实现要快。
+
+　　Andrea Arcangeli，AutoNUMA的作者表示他可以在balancenuma的基础上做进一步工作，但Ingo则表示不太认可。Peter Zijlstra则发出他的解决方案更新版，“enhanced NUMA scheduling with adaptive affinity”，这个方法通过内存访问模式决定进程运行在哪个NUMA结点，以及哪些进程共处NUMA结点，再基于这个信息通过affinity实现进程的迁移。Peter认为这种方式几乎不包括什么启发式技巧，通过内存访问模式自动将进程集中或者分离。
+
+　　虽然Ingo认为numa/core已经做好了合并了3.8内核的准备，但有一串人说NO：Andrew Morton、Hugh Dickins、Rik van Riel，理由各异，有点群情激愤的意思。参加NUMA scheduling讨论牛人越来越多，这绝对是今年Linux内核社团的一大亮点。
+
+==Many more words on volatile ranges==
+*http://lwn.net/Articles/522135/
+
+　　这个主题也是老相识了，我们在[[内核月报2012-09#Volatile_ranges|内核月报2012-09]]和[[内核月报2012-06#Volatile_ranges_with_fallocate.28.29|内核月报2012-06]]中提到过TA。John Stultz去年１１月首次公开了这个补丁，今年的kernel summit上也有过关于这个补丁的讨论。最近，他又发出第７版实现，于是讨论开始了：
+
+　　在这个版本中API并没有什么变化，仍然使用David Chinner建议的fallocate()接口，虽然之后有一些MM开发者和John自己也认为之前的madvise()接口更合适一些，这是个小问题。John发现多次标记／清理一段内存的volatile标志非常耗时，Firefox开发者Taras Glek建议在进程访问到被回收掉的volatile pages时，内核可以给进程发送SIGBUS，进程可以在信号处理函数的参数中得到相应的内存地址，因此可以正确处理这种情况。当然，不希望使用这个接口的应用还可以使用“标记／清理法”。
+
+　　目前的API是基于文件抽象的，这是因为目前这个补丁只能处理tmpfs上的内存映射，而Taras Glek觉得这种接口使用非常不方便，每次都需要从文件内的偏移计算地址。John回应说madvise()接口更适合一些，不过后者更加通用，而volatile ranges在匿名页面、其他非tmpfs上的内存映射上的语义还不明朗，例如，在volatile ranges上做COW时，复制出来的页面是否保留volatile标志？
+
+　　有一些微妙的实现细节也需要澄清：
+#大块volatile ranges的回收。有两个选择：只回收其中一部分，或者一次全部回收。John认为回收一小块没有意义，因为回收部分就意味破坏了整块数据的价值，因此，没有必要引入部分回收的复杂性。
+#重叠和连续的volatile ranges。对于重叠的情况，可以简单将之合并处理。但对于连续的情况，John发现合并可能是不合适的，因为它们可能是两个不同的对象。没有必要同时回收。
+#Neil Brown提了两个疑问：内核其实是无法释放小于一个页面的数据的，那么目前实现的字节粒度的volatile range是否有价值？他也不太支持SIGBUS接口。前一个问题其实主要是出于API的友好性考虑，实现字节粒度接口也不太复杂。SIGBUS接口，是个性能折衷了，虽然并不完美，尤其是信号与多线程特性混用时，有些难缠。
+
+　　还有一些问题尚没有明确答案：在需要回收volatile pages我们该选择哪个呢？Android的方法是按标记顺序，最先标记的先被回收，这其实是在模拟LRU的行为，但因为应用可以使用SIGBUS接口，所以这个方法在John补丁中就无法使用了。那么就只能按正常的page aging信息回收，但我们可以优先回收这些页面么？答案是不行，今年mm summit上有一些讨论，有些页面是顺序文件扫描时读取上来的，因为它们只会被使用一次，所以先回收这种页面更合适一些。另外，John补丁中的shrinker实现也没有考虑NUMA的情况。另外，对于匿名页的处理，Minchan Kim指出如果使用madvise()接口，可以在VMA结构增加一个标志VM_VOLATILE，而一旦需要回收就释放掉这个VMA中的所有页面，他也提供了实现原型，但这么做究竟能不能比使用munmap()和MADV_DONTNEED更优，大家的观点也不尽相同，需要更多的测试来证明这个方法的价值。
+
+==vmpressure_fd()==
+*http://lwn.net/Articles/524742/
+
+　　通常应用程序是不能及时知道系统内存压力的，如果这时应用再发出内存使用请求，系统就可能出现严重的颠簸现象。反之，如果内核能够把这种信息及时反馈给应用，应用就可以主动释放掉一些内存，从而缓解内存压力。Anton Vorontsov的这个补丁增补了这个空白，他引入了一个新系统调用vmpressure_fd()。虽然短期这个补丁不大可能合并到内核，但仍然值得研究一下。
+
+　　这个新系统调用，使用以下参数：
+
+<pre lang=c>
+    #include <linux/vmpressure.h>
+
+    struct vmpressure_config {
+    	__u32 size;
+	__u32 threshold;
+    };
+</pre>
+
+　　其中，
+*size字段，表明这个结构的字节长度。
+*threshold字段，表示应用程序希望得到通知的最小压力级别。
+#VMPRESSURE_LOW 空闲内存不足，正在通过回收页面满足新的内存分配请求。这时应用可以选择什么也不做。
+#VMPRESSURE_MEDIUM 中度内存压力，可能会触发交换操作。这时，应用可以回收掉一些“低价值”的缓存。
+#VMPRESSURE_OOM 高度内存压力，系统可能会进入OOM killer启动杀进程回收内存。这时，应用应尽可能释放内存。
+
+　　现在内存子系统里还没有具体衡量内存压力的机制，所以这个补丁也实现了一个新的度量方法：P%=不可回收页面数/回收页面时的总扫描页面数，这是一个百分比，默认情况下，总扫描数大于256时才计算P%，P%>60时认为有“中度内存压力”，P%>99时认为有“高度内存压力”。当然这几个数字都可以通过新引进的sysctl参数调整。另外，因为进入OOM killer的逻辑与上面的比例计算并没有必然对应关系，因此，这个补丁将扫描页面链表的优先级变化看作是否进入“高度内存压力”的另一个标志。现有的回收逻辑是优先级值从12开始，如果扫描一次没有得到足够多的页面，优先级值就递减，下次扫描更多的页面。如果优先级小于4就也认为触发了“高度内存压力”条件。
+
+　　目前，这个补丁还不支持异步通知，也不支持select/poll/epoll，有些reviewer建议使用eventfd()接口，还有人问在memcg提供了类似功能之后，为什么还需要这个功能。Anton回应说：首先memcg并不是所有人都用，再有memcg也没有提供这么细致的通知机制。不管怎么说，这个功能以后是必须与memcg集成的。
+
+==Relocating RCU callbacks==
+*http://lwn.net/Articles/522262/
+
+　　我们在上期[[内核月报2012-10#The_new_visibility_of_RCU_processing|月报]]已经提到了RCU实现在3.6上内核上的一些变化。这个东东越来越复杂了，就连Andrew Morton也吐槽了( http://lwn.net/Articles/456240/ )，可是Paul仍然在顶风作案，这不，又来了个callback-free RCU CPU  patches。这次RCU故事比上次简单了，要了解完整的背景，建议复习一下上期中关于RCU内核线程化的介绍。
+
+　　我们已经知道RCU的大部分宽限期（Grace Period）处理已经从软中断上下文移动到内核线程中了。但仍然相当数量工作仍然在软中断上下文中完成，其中最大的一项就是RCU callbacks，即GP中的实际清理工作。在某些工作负载下，它的工作量可能很大，从而仍然可能出现未预期的延迟抖动。Paul的这个新补丁就是要将RCU callbacks移动到内核线程中完成了。它增加了一个引导参数 rcu_nocbs=，用于指定哪些处理器上将RCU callbacks移动到内核线程上。但还不能让所有处理器都这样，实践上，即还不能把CPU0上的RCU callbacks移出软中断。对于每个RCU-callbacks-free CPU，会有一个rcuo/N内核线程，它可以接收其他CPU上的callback，通过使用原子交换技巧避免显式的加锁。甚至我们可以调整这个内核线程的任务亲和性，让它们在少数几个处理器上集中执行。
+
+==VFS hot-data tracking==
+*http://lwn.net/Articles/525651/
+
+　　从硬件到高层应用，无论在哪个层次，达到高性能的一个重要手段都是尽量就地使用常用的数据。内核本身就会使用page cache缓冲文件系统中的常用用户数据，其实，跟踪文件系统本身元数据的“热度”信息也很重要，2010年曾经出现一个专用于btrfs的数据温度跟踪补丁。现在我们又有一个通用的补丁，hot-data tracking，来自Zhi Yong Wu。
+
+　　这个补丁实现了一个基于VFS的通用热度跟踪子系统：它在几个VFS核心函数上挂了钩子（例如__blockdev_direct_IO(), readpage(), read_pages(), 和 do_writepages())以记录特定访问操作。这意味着，跟踪得其实是I/O热度，未必等于用户访问文件的热度，后者它们可能只在page cache中反复被读取但没有触发I/O操作。简单来说，这个补丁可以检测出导致最大I/O流量的inode和这个inode之上最热的数据范围。当然，特定文件系统（比如ext4、btrfs等）也可能希望参与这些操作，跟踪子系统也为它们提供了一串回调函数，但目前只有btrfs的实现。这个功能可能会消耗大量内存，所以Zhi Yong Wu实现了内存回收功能。
+
+　　可以使用ioctl命令FS_IOC_GET_HEAT_INFO获取（甚至是实时）一个文件的单位时间读写操作数量、平均读写数量和评估温度值。但热度数据是通过debugfs导出的：在对应每个文件系统的debugfs hot_track/目录下有两个文件：
+*rt_stats_inode 导出inode热度信息
+*rt_stats_ranges 导致文件字节范围热度信息
+　　这些信息可以让应用决定将哪些数据放在更快的媒质（比如SSD）上。　　
+
+　　这个补丁已经经过数轮的review，虽然不大可能合并到3.8内核上，但前景乐观。
+
+== ARM atomic operations  ==
+
+*http://www.jonmasters.org/blog/2012/11/13/arm-atomic-operations/
+
+　　ARM已成星星之火，燎不燎得了Intel的原，咱不知道，但要不聊聊ARM，可就真成奥特曼大叔／大婶了，OK，开始打怪兽。 
+
+　　自从ARMv6架构开始，ARM也开始支持SMP了，甚至还包括AMP（非对称多处理），即我们以前介绍过的big.LITTLE([[内核月报2012-0102#The_Linaro_Connect_scheduler_minisummit|内核月报2012-0102]])。这意味着新的ARM架构必须支持原子操作和缓存一致协议。和x86架构类似，ARM也只在本地处理器上保证按程序顺序访问内存的一致性。因此，其他处理器或者设备可能看到乱序的读写访问，如果需要保证内存访问操作的依赖关系就需要使用内存屏障了，注意内存屏障并不能保证操作的原子性，其他处理器／设备可能并发访问同样的地址——内存屏障保证的只是完成顺序，这点在x86架构也是如此。 
+
+　　在ARMv7架构下，提供三种形式的内存屏障（指令）： 
+
+*DMB (Data Memory Barrier) 保证所有显式(explicit)内存操作已经完成，可以用于确保写操作的完成。 
+*DSB (Data Synchronization Barrier)　保证在DSB之前的所有指令已经完成。 
+*ISB (Instruction Synchronization Barrier)　保证CPU流水线已经完全刷新(flushed)并且所有指令都被重新加载。这主要用于自修改程序。
+
+　　为了实现原子操作ARM处理器实现了reservation engine模型，首先，使用新指令ldrex加载指定内存位置，这条指令会在本地处理器中的local reservation engine内配置好一个针对这个地址的reservation。使用新指令strex修改这个地址中的数据。执行写操作时，reservation engine会检查是否存在对应的reservation，并且进一步确认是否其他处理器／设备同时也在进行写操作，将成功或者失败的结果保存在某个寄存器中。一般来说，在某个时刻一个CPU只有一个正在工作的reservation并且会在切换上下文刷新之。这意味着成对的ldrex/strex操作可能失败，因而需要使用循环保证成功完成。以下是ARMv6(以及之后)处理器提供的新指令： 
+
+*ldrex (Load Exclusive)
+
+<pre lang="asm">
+ldrex r0, [address]
+</pre> 
+
+*strex (Store Exclusive)
+
+<pre lang="asm">
+strex r0, r1, [address] #r0包括返回结果，r1包括写回的值。
+</pre> 
+
+　　那么，原子操作的实现就呼之欲出了，不再详细解释了，自己猜～ 
+
+<pre lang="c">
+static inline int32_t opal_atomic_add_32(volatile int32_t* v, int inc)
+{
+   int32_t t;
+   int tmp;
+
+   __asm__ __volatile__(
+                         "1:  ldrex   %0, [%2]        \n"
+                         "    add     %0, %0, %3      \n"
+                         "    strex   %1, %0, [%2]    \n"
+                         "    cmp     %1, #0          \n"
+                         "    bne     1b              \n"
+
+                         : "=&r" (t), "=&r" (tmp)
+                         : "r" (v), "r" (inc)
+                         : "cc", "memory");
+
+   return t;
+}
+</pre> 
+
+　　文章后面还介绍了一下Linux如何保证兼容性等内容，不太感兴趣，跳过，见谅。 
+
+　　关于reservation engine模型和这两条exclusive指令，C55x同学的注释原文如下： 
+
+*''reservation engine模型应该就是指一种特殊的load/store指令对。在MIPS中，这个指令对分别指的是ll和sc两条指令。ll是load-linked的缩写，sc是store-conditional的缩写。ll指令将指定内存区域中的内容加载到目标寄存器中，对该指定内存区域进行监听，并设置一个监听结果的标志位值为1。sc指令在执行将源寄存器内容写回内存前，会先对ll设置过的标志位进行判断。如果标志位仍然1，说明这一段时间内该内存区域没有修改过。sc指令确定该区域一直未被修改后，才会真正的执行store的语义，完成将寄存器内容写回的操作，并同时将源寄存器中的内容设置为1。否则，写回操作将被放弃，且源寄存器中的内容被设置为0。'' 
+*''我理解，实际上这个东西的保证的就是，在RISC处理器上，保证对某个内存数据的修改前后没有被其他的线程干扰。由于，RISC所有的计算指令的操作数全部是寄存器，访存必须通过load/store来执行。因此，任何一个修改内存中数据的操作都会经过load、计算、store三个步骤。因此，监听这个过程中有没有其它干扰便可以达到原子操作。这样分成了load, compute, store这种简单的操作后，在指令的流水线效率上比用x86中的cmpxchg要更高一些。'' 
+*''用reservation engine实现一些复杂的原子操作回比较繁琐。只是多用于实现一些简单的原子操作。''
+
+　　还可以参考： 
+
+#https://lwn.net/Articles/509102/ 
+#http://infocenter.arm.com/help/topic/com.arm.doc.dht0008a/DHT0008A_arm_synchronization_primitives.pdf 
+#《See MIPS Run》
+
+　　ARM架构接触得很少，不当之处，还请仙人指正。
+
+==LCE: Realtime, present and future==
+*https://lwn.net/Articles/524329/
+
+　　在热闹非凡的LinuxCon Europe2012上，实时抢占补丁集（realtime preemption）的开发进展依然得到了广泛关注。本文对此次会议上Thomas对实时补丁的开发现状与未来展望的演讲做了总结。
+
+　　目前，实时补丁的开发主要集中在3个方面。首先是软中断的迁移问题。此问题在之前的一篇文章（“Software interrupts and realtime” https://lwn.net/Articles/520076/ ）中有过阐述，迄今还没有太大进展。其次是内存管理问题。SLUB目前已是实时内核的默认内存分配器。几年以前，SLUB还被认为不太可能用于实时环境。但这些年以来，SLUB获得了显著改进，已能够很好地从Cache中分配对象。可是SLUB会调用页面分配器（page allocator），此时很难保证SLUB行为的确定性。在这方面还有点工作需要做。最后，最新的实时补丁加入了一个称为“PREEMPT_LAZY”（延迟抢占）的配置选项。之前，实时用户提出的吞吐量较低的问题一直困扰着Thomas。PREEMPT_LAZY是一种尝试改善吞吐量的机制。该选项仅应用于采用SCHED_OTHER调度策略的任务（即工作负载中的非实时任务）。它的基本思想是：在任务被唤醒时，推迟上下文切换，即使新唤醒的进程具有较高的优先级。从而通过减少上下文切换次数的方法，提高非实时任务（SCHED_OTHER）的吞吐量。这种策略虽然降低了确定性，但使用SCHED_OTHER的进程本就对确定性没有要求。同时使能SLUB与PREEMPT_LAZY后，实时内核在运行相同的任务集时，能够提升60%的吞吐量。
+
+　　Thomas半开玩笑地说，实时内核将会比upstream内核快，特别是在工作负载中涉及到大量网络通信时。他很期待实时内核能够提供更优的网络性能的那一天。
+Thomas简单地总结到，实时内核已经能够用于生产。因为有95%的实时补丁已经提交到upstream内核。余下的代码中，主要的卖点在于内存管理，高分辨率时钟（hrtimers），以及软中断。其中，内存管理相关的工作最为复杂，相关的代码也比较“难看”(butt ugly)。在这些补丁能够提交到upstream之前，还要做很多清理工作。Hrtimer相关的代码被upstream接受，只是时间问题了。在软中断问题上，需要寻找一种简单的解决方法，至少是“不太恐怖”的解决方法。相关的工作已经在进行了。在实时代码树上的其余部分，包括臭名昭著的锁相关的补丁，都能够实现很好的自包含性。这些代码被upstream接受也没有太大的问题。
+
+　　那么实时开发者们未来会做些什么呢？下一个重要问题就是CPU隔离。严格地说，CPU隔离并非实时需求。但是对某些实时用户而言，该机制非常有用。CPU隔离机制能够将用户空间的代码绑定到一个或多个处理器上，而不给内核带来任何开销（当然，这些代码不能调用系统调用）。它主要应用于那些不能进行任何等待的应用，即使是对确定性中断响应的等待。这些应用通常采用轮询方式查看设备，从而能够对事件进行非常快速地响应。在高性能领域，用户会购买非常昂贵的硬件设备。对这些用户而言，1%的性能提升都能带来相当可观的收益。而CPU隔离带来的Cache命中率的提升可以提高3~4%的性能。这就不难理解，为什么有很多用户会对CPU隔离机制这么感兴趣了。目前有一些开发者正在做这方面的工作，相信不久后，就会有相应的解决方案公布出来。
+
+　　大家期待很久的时限调度器（deadline scheduler）也会很快被发布出来。据Thomas说，相关的代码表明，学术研究是能够被转化为有用工作的。相关的开发已经结束了，可能会合入upstream的3.8版本中。在KVM虚拟机上实现实时工作也很有趣。基于这项工作，我们能够将实时任务放在云端（o(∩_∩)o ，确实很有意思）。Thomas明确地说，虚拟实时这个概念虽然有点愚蠢，但确实有一些用户对此有需求。实时化相关的工作已经持续8年了，Thomas自己都觉得开发时间有点长。主要原因是，相关问题实在太过复杂，而投入在该领域的人力又少的可怜。Thomas开始担心实时领域得到的关注太少，担心所有工作做完后，没有用户会真正使用它。
+
+　　Kernel.org在2011年挂过一段时间，实时补丁得以有了自己的独立站点。因此，Thomas能够统计到用户的下载信息。在所有的下载者中，大概有30%是欧洲公司，25%是美洲公司，20%是亚洲公司，还有5%是研究机构。总体来看，有2250家公司下载了实时补丁。但是只有5%的企业为实时补丁的开发者提供过反馈。这些反馈包括补丁、bug报告，或者“它能工作，谢谢”等信息。5%的反馈率看起来还行，对Bug修复工作来说，这已经足够了。但是，进一步的观察表明，有80%的反馈来自于Red Hat以及 Open Source Automation Development Laboratory（德国的一家实验室）。加上Thomas自己的公司“Linutronix”，这个数字增加到了90%。说到这，Thomas问听众：接下来，你们该做些什么？
+
+　　Thomas指出，很多公司喜欢关起门来做报告，只跟内部的人分享。虽然这种方式好过没有，但是他依然希望社区能够为实时内核多贡献一些成功案例、Bug报告、文档以及补丁。即使有错误的补丁也会被欢迎。这些补丁至少能够指明问题，简化今后的工作量。
+
+=其他有趣链接=
+*杂项
+#30 Linux Kernel Developers in 30 Weeks　https://www.linux.com/news/special-feature/linux-developers
+#Linus Torvalds Interview http://www.h-online.com/open/features/Interview-Linus-Torvalds-I-don-t-read-code-any-more-1748462.html
+#OpenBSD 5.2发布　http://www.openbsd.org/52.html
+#FreeBSD正式抛弃GCC http://lists.freebsd.org/pipermail/freebsd-current/2012-November/037610.html
+#Oracle放出一个git repo，说是里面有RHEL6内核的patch历史，结结实实地踩了Redhat一脚 https://blogs.oracle.com/ksplice/entry/introducing_redpatch
+*技术
+#Ext4 bug继续　 http://www.h-online.com/open/features/Comment-Ext4-bug-No-need-to-panic-1738995.html
+#EXT4 File-System Tuning Benchmarks http://www.phoronix.com/scan.php?page=article&item=ext4_linux35_tuning&num=1
+#AArch64 http://www.h-online.com/open/news/item/ARM-introduces-Cortex-A53-and-Cortex-A57-64-bit-processor-cores-1740889.html
+#一种“高IOWait”的调查方法 http://ostatic.com/blog/tracking-down-high-io-wait-in-linux#buzz
+#Cache-Friendly Code: Solving Manycore's Need for Faster Data Access http://www.drdobbs.com/parallel/cache-friendly-code-solving-manycores-ne/240012736
+#TSQ原理　http://blogread.cn/it/article/5986?f=sinat
+#Google关心哪些编译技术 http://www.lingcc.com/2012/10/29/12191/

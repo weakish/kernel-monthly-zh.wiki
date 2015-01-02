@@ -1,0 +1,124 @@
+
+= RHEL5  =
+
+2.6.18-238.5.1 =&gt; 2.6.18-238.9.1，值得特别留意的变化已经标蓝： 
+
+*六 3月 19 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.9.1.el5] 
+**[md] dm-mpath (device mapper - multipath): 修复几个bug，具体如下： 
+***<span style="color: rgb(0, 0, 255);">fix NULL deref when path parameter missing (Mike Snitzer) [683443 673058]</span>
+***wait for pg_init completion on suspend (Mike Snitzer) [683443 673058] 
+***hold io until all pg_inits completed (Mike Snitzer) [683443 673058] 
+***skip activate_path for failed paths (Mike Snitzer) [683443 673058] 
+***pass struct pgpath to pg init done (Mike Snitzer) [683443 673058] 
+***prevent io from work queue while suspended (Mike Snitzer) [683443 673058] 
+***add mutex to sync adding and flushing work (Mike Snitzer) [683443 673058] 
+***flush workqueues before suspend completes (Mike Snitzer) [683443 673058]
+
+*五 3月 18 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.8.1.el5] 
+**[message] mptfusion: fix msgContext in mptctl_hp_hostinfo (Tomas Henzl) [684128 646513] 
+**<span style="color: rgb(0, 0, 255);">[fs] nfs: fix use of slab alloc'd pages in skb frag list (Neil Horman) [682642 682643] {CVE-2011-1090}</span>
+**<span style="color: rgb(0, 0, 255);">[misc] vdso: export wall_to_monotonic (Prarit Bhargava) [688312 675727]</span>
+**[x86_64] Use u32, not long, to set reset vector back to 0 (Don Zickus) [682673 675258] 
+**[misc] vmware: increase apic_calibration_diff to 10000 (Prarit Bhargava) [680350 665197]
+
+*六 3月 05 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.7.1.el5] 
+**[fs] partitions: Validate map_count in Mac part tables (Danny Feng) [679283 679284] {CVE-2011-1010} 
+**[x86] fix AMD family 0x15 guest boot issue on 64-bit host (Frank Arnold) [679747 667234] 
+**[message] mptfusion: add required mptctl_release call (Tomas Henzl) [677173 660871] 
+**<span style="color: rgb(0, 0, 255);">[fs] nfs: pure nfs client performance using odirect (Jeff Layton) [677172 643441]</span>
+**[mm] fix install_special_mapping skips security_file_mmap (Frantisek Hrbata) [662196 662197] {CVE-2010-4346} 
+**[scsi] device_handler: fix alua_rtpg port group id check (Mike Snitzer) [681795 669961] 
+**[net] gro: reset dev pointer on reuse (Andy Gospodarek) [674588 600350] 
+**[misc] add ignore_loglevel kernel parameter (Amerigo Wang) [675665 662102] 
+**[misc] add bootmem_debug kernel parameter (Amerigo Wang) [675665 662102]
+
+*三 3月 02 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.6.1.el5] 
+**[net] bonding: convert netpoll tx blocking to a counter (Neil Horman) [675664 659594]
+
+= RHEL6  =
+
+从修改上看，Redhat在集中精力扶植KVM／virtio： 
+
+2.6.32-71.18.2 =&gt; 2.6.32-71.24.1 
+
+*[2.6.32-71.24.1.el6] [2.6.32-71.23.1.el6] [2.6.32-71.22.1.el6] 
+**以上三个发布的变化分别取消了两个变更，和只是重新build了一次。
+
+*四 3月 17 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.21.1.el6] 
+**[net] gro: reset dev and skb_iff on skb reuse (Andy Gospodarek) [688311 681970] 
+**[virt] virtio_net: Add schedule check to napi_enable call (Michael S. Tsirkin) [684268 676579]
+
+*一 3月 14 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.20.1.el6] 
+**<span style="color: rgb(0, 0, 255);">[fs] sunrpc: Correct a misapplied patch (J. Bruce Fields) [678094 678146] {CVE-2011-0714} </span> 这个changelog写得太有水平，还是看这儿吧：https://www.redhat.com/security/data/cve/CVE-2011-0714.html
+**[kernel] /proc/vmcore: speed up access to vmcore file (Neil Horman) [683442 672937] 
+**[ib] cm: Bump reference count on cm_id before invoking callback (Doug Ledford) [676190 676191] {CVE-2011-0695} 
+**[rdma] cm: Fix crash in request handlers (Doug Ledford) [676190 676191] {CVE-2011-0695} 
+**<span style="color: rgb(0, 0, 255);">[net] bridge: Fix mglist corruption that leads to memory corruption (Herbert Xu) [678172 659421] {CVE-2011-0716}</span> 
+**[configs] redhat: added CONFIG_SECURITY_DMESG_RESTRICT option (Frantisek Hrbata) [683822 653245] 
+**<span style="color: rgb(0, 0, 255);">[kernel] restrict unprivileged access to kernel syslog (Frantisek Hrbata) [683822 653245]</span> 
+**[kdump] kexec: accelerate vmcore copies by marking oldmem in /proc/vmcore as cached (Neil Horman) [683445 641315] 
+**[virt] KVM: VMX: Disallow NMI while blocked by STI (Avi Kivity) [683783 616296] 
+**[virt] kvm: write protect memory after slot swap (Michael S. Tsirkin) [683781 647367]
+
+*五 2月 25 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.19.1.el6] 
+**[net] clear heap allocations for privileged ethtool actions (Jiri Pirko) [672434 672435] {CVE-2010-4655} 
+**[virt] virtio: console: Wake up outvq on host notifications (Amit Shah) [678558 643750] 
+**<span style="color: rgb(0, 0, 255);">[net] sctp: fix kernel panic resulting from mishandling of icmp dest unreachable msg (Neil Horman) [667028 667029] {CVE-2010-4526}</span> 
+**[mm] install_special_mapping skips security_file_mmap check (Frantisek Hrbata) [662198 662199] {CVE-2010-4346} 
+**[kdump] vt-d: Handle previous faults after enabling fault handling (Takao Indoh) [678485 617137] 
+**[kdump] Enable the intr-remap fault handling after local apic setup (Takao Indoh) [678485 617137] 
+**[kdump] vt-d: Fix the vt-d fault handling irq migration in the x2apic mode (Takao Indoh) [678485 617137] 
+**[kdump] vt-d: Quirk for masking vtd spec errors to platform error handling logic (Takao Indoh) [678485 617137] 
+**[virt] virtio: console: Don't block entire guest if host doesn't read data (Amit Shah) [678562 643751] 
+**[virt] virtio: console: Prevent userspace from submitting NULL buffers (Amit Shah) [678559 635535] 
+**[virt] virtio: console: Fix poll blocking even though there is data to read (Amit Shah) [678561 634232]
+
+*此外，还有一些关于网卡ixgbe/cnic/r8169驱动程序上的bug修复；CIFS上的bug（可能导致内核崩溃）修复。
+
+=Upstream=
+==重要版本发布==
+本月无重要版本发布，只有一些版本的修正发布(如2.6.27.59等)，2.6.39的RC版本。
+
+==会议==
+月初时开源社区会议不少的，这里我们主要关心LFS:
+===LFS===
+Taobao的伯松、伯瑜两位同学参加了LFS，所以，这里我有点班门弄斧了。如果有什么不准确的地方，诸位扔砖头吧，我接着～
+
+*Future storage technologies and Linux　([http://lwn.net/Articles/437014/ LWN])。 这砣文章焦点集中于磁盘业界与Linux内核开发社区的协同问题。目前磁盘业界主要由Dell/HP/Microsoft/EMC四家把持。虽然四家之中的三家都对Linux有所支持，但在制定磁盘未来规划的过程中却没有Linux一席之地，甚至有些硬件优化可能只适用于Windows的FAT/NTFS。除了亲身体验了这一痛苦之处的开发者的“牢骚”之外,文章举了几个例子:4K-sectors drives, SMR, NV-RAM, hybrid drives等.4K-sectors drives我们以前提过, 磁盘的sector从512bytes增长为4096bytes, 原来磁盘业界动机不只是性能还有ECC的空间效率。SMR，缩小disk track的隔离带（guard tracks）大小，这可以提高２０％磁盘的有效容量，也可以改善写大量连续数据块的效率，但会降低写小块数据的性能。NV-RAM（非挥发性RAM），系统关机时，把内存数据复制到flash上，开机时再复制回普通的挥发性RAM上。hybrid drives，则是混合了传统的rotating media和flash的新型磁盘。所有这些新技术，可能于未来１～３年内来临。Linux社区需要做的还真是多。
+*Linux Filesystem, Storage, and Memory Management Summit, Day 1　（[http://lwn.net/Articles/436871/ LWN]）。
+**writeback。目前writeback的问题在于内核中可以发起writeback操作的地方过多，不同的I/O stream互相冲突，从而只能做到I/O pattern的局部最优，拉低性能。这个“writeback点”中最受ＢＳ就是direct reclaim，因为它最难形成高效的I/O pattern。虽然有一些试图在I/O scheduler/block device request queue这一层做优化的尝试，但最后都不为社区广泛接受，而且request queue的长度太短（１２８）不便于收集太多的数据，否则延迟就变得难以接受了。一些文件系统开发者，已经试图避免发动少量数据ＩＯ操作了，但基本上是各个文件系统各自为战，没有统一组织，事实上，而且如果不收集足够的数据再启动Ｉ／Ｏ，在延迟分配块的条件下会造成大量的磁盘块碎片。最后关于如付direct reclaim，目前有两种可能的解决方案：分别由Jan Kara和吴峰光提出。但目前两种方法各有优缺点，虽然后来有一些新点子，但总的来说，都还没有达到完全替换掉目前代码的成熟度。一般观点是继续benchmark，考虑合并两者。
+**VFS。讨论的焦点人物是Nick Piggin，这哥们最近提交了一串改进scalability的patch，从内核的改进上看，这些功不可没。但也有一些副作用，主要原因是仍有些文件系统开发者跟进不够积极，这次合并，给这些人增加了些压力；另外，这些补丁还不是很完整，例如如何更好的处理扩展属性目前还没有好的解决方案。Nick还提出一些按NUMA node回收inode/dentry的点子，但Christoph觉得这个方法不是很合适，因为如果对应的page没有回收掉，inode/dentry其实是无法回收的。Christoph倒是认为可以把回收这些数据结构的逻辑放到slab层中，slab层也有足够的NUMA信息可以利用。
+**Memory control group(memcgroup)。Google的Ying Han反馈说Google之前使用大量的私有补丁通过Fake NUMA达到进程间内存使用隔离的目标，但这些补丁很难为社区接受。现在他们转而使用memcgroup，但遇到一些问题，如无法限制内核内存，缺少soft limit机制等。而Fujitsu的Kamezawa则反馈了memcgroup的另一个不足之处：性能，他在ＨＰＣ和政府的应用中遇到了这个问题。但更多其他公司（Redhat, Novell, IBM等）的与会者则反馈了memgroup在不同领域的得到了实际运用，反馈还不错。关于memcgroup的未来，大家的讨论涉及到：去掉global lru/cgroup lru的重复、限制内核内存、控制共享页面等。之后，Ying Han还主持了关于内存回收功能如何与memcgroup配合的讨论，目前内核中在发生global内存紧张时才会启动memory reclaim，然后在扫描页面时再利用相应页面的cgroup信息，更好的办法是从导致（内存紧张）问题的cgroup开始着手回收内存。Google目前是使用了针对每个memcgroup的soft limit，在出现全局性内存紧张时，根据soft limit决定回收哪些memory cgroup中的内存，因为它们是导致全局性内存紧张的可能源头。另外，还讨论了使用cgroup内lru代替global lru的想法，至少在概念上这个想法是可行的，除了使基于memcgroup的page reclaim更自然，还会降低对锁的争用。另外，还讨论了如何减少一个page_cgroup结构的大小，这个结构是每个page都会有一个，因此每减少一个字节都是不小的“胜利”，目前的困难在于32位系统上的page结构如何承载更多的信息。
+**Local filesystem in cloud computing。第一段的原文如下：“云用户对文件系统的需求是性能的可预测性、共享资源的能力以及文件系统本身如何工作的可观察性。“，其中Google的Mike Rubin特别强调了最后的“visibility”是个巨大的挑战：如何在数千台机器上找出性能的瓶颈是个很困难的问题。部分问题在于，需要了解文件系统本身的资源需求，过去Google曾经吃惊地发现在机器上增加大硬盘后系统居然无法正常工作的现象。另外，tracing也是个挑战，虽然blktrace是个很好的东西，但它只能用在单机上，在大规模集群上如何解决tracing的问题仍然是个没有很好的答案的领域。据称，Google的Storage group几乎open他们的所有成果，特别是一个叫diskmon的东东，可以创建I/O stack上所有层上的延迟和操作历史图表。
+**其余的内容，包括memory compaction、transcendent memory、per-cpu variables等。
+
+*Linux Filesystem, Storage, and Memory Management Summit, Day ２　（[http://lwn.net/Articles/437066/ LWN]）
+** I/O resource management，其实还是cgroup的问题，但讨论的焦点这次集中到I/O bandwidth的控制（throttling controller和proportional controller ）上了。目前而言，它们工作的还不错，但仍有两个问题需要解决：一个目前的throttling controller不能处理async(buffered) write、另外，对于journal　filesystem也支持的不好，可能导致文件系统不必要的停顿（stall）。目前为止，还没有广泛接受的解决方法。另外，目前的控制方案都是基于device的，但如果使用ＬＶＭ的话，这种方案对于用户并不自然。目前的方法也无法控制做几个设备上的总体控制；网络文件系统也无法控制。其余的讨论集中在cgroup的实现策略上，是per-subsystem controllers还是cross-subsystem controllers?目前还没有清晰的结论。
+**Working set estimation。Google使用这个机制估算系统的内存压力，从而找出空闲机器。换言之，这个机制可以帮助Google更好地实现overcommit。Google的做法很简单，每２分钟扫描一遍全部页面，将这段时间没有使用的页面数量等统计信息暴露给userland。给我的第一印象是，这个方法够暴力！想不到，Google也不乏糙人。这个操作大约需要1%的CPU，估计是Google的糙人也算了，反正ＣＰＵ占用率也到不了100%，糙一点就糙一点吧。
+**Virtual machine sizing。RvR发起的这个讨论。主要是如何控制虚拟机的内存占用，虽然目前主流方法是气泡驱动，但这个方法有一些缺点，比如可能导致Guest OS OOM，导致内存碎片化等等。可能的解决方案，除了以前介绍过的KSM、另外还有一种所谓的page hinting机制（有点像Google的working set estimation）检测页面的使用情况，把统计信息告诉ＶＭＭ，然后ＶＭＭ做相应的处理，比如说swap出去等等，这个处理过程就不再需要guest os介入了。此外，大家还讨论了目前vmm无法获取guest的内存需要信息的问题，但除了几个“侵入性”方案之外，还没有什么更多的方法。
+**Dirty limits and writeback。主要是两个主题：脏页面的统计，统计动作难度不大，纠结之处在于如何统计共享页面：如果一个page在第一次使用时被加到了cgroup A中，然后另一个cgroup B中的任务向这个页面写入了一些数据。这时cgroup A的dirty page计数就增加了。这个最简单的方法显然不是我们想要的，一个最明显的缺点是可能会导致拒绝服务攻击，一个可能的方法是在dirty页面时改变它的ownership，但这个方法会导致一个页面在几个cgroup间反复切换；另一个折中方法是只在第一次dirty时修改ownership，但这种方法复杂一些。另一个更重要的问题在于当超过dirty limit时，cgroup怎么办。这个症结在于目前的writeback逻辑是没有考虑cgroup的，有三种可能的方案，基本的思路是一致的，无非是指针的“方向”不同，但这些方案要么是过于复杂，要么是对于共享inode无法很好处理，还没有达到共识。
+**Kernel memory accounting and soft limits。内核内存使用统计，主要是想进程使用了多少内核内存做个统计，如果超过限制就触发相应动作。这个工作目前分为三个部分：dentry cache, socket buffer, page table。此外Han Ying还介绍了一些Google的soft limit的一些细节。
+**Transparent huge page improvements。Andrea Arcangeli指出了ＴＨＰ的进展和下一步计划。目前mremap()的支持已经完成，还有许多优化ＴＯＤＯ可能做，其中之一就是去掉一些无必要的TLB flush。再有，未来还要做page cache的THP支持，但估计工作量会很大，可能会触及所有文件系统，因此短期内还不会提上日程，但首先会把tmpfs搞定。而使用更大的页面尺寸，甚至修改默认的页面大小，则根本不在计划之内（要么是技术原因，要么是已经尝试过并不成功）
+**NUMA migration。RvR提出一个点子，设置程序的home NUMA node，然后在调度程序做负载均衡时尽量让它在这个home NUMA node上运行。这样，有助于提高NUMA机器的性能。这个点子有一些缺点：系统长时间运行后，可能一个home node上有众多进程，从而使这个动作变得意义不大；以及多线程条件下如何处理等等。
+**Stable pages。如果一个等待写入设备的页面数据发生了变化，那么会发生什么？答案是“会把新数据写入设备”。但如果写入的数据之间有依赖关系，比如校验和。这种策略就不合适了，甚至会破坏数据的一致性。Stable pages功能试图解决这个问题：将等待写入的页面设置为read-only，让进程休眠直到写入完成。这个功能实现起来比较简单，但它还需要处理与get_user_pages()的竞界条件。目前，还有一种可能的方案COW，但只有在stable pages出现性能瓶颈时才会考虑这种方案。
+**之后是一些关于测试和小规模的技术讨论，例如，9p filesystem, snapshot of ext4等。
+几砣文章下来，给人的感觉，Google在这个领域真是做了不少努力，非常值得我们学习借鉴！
+
+===Other===
+*LFCS: ARM, control groups, and the next 20 years（[http://lwn.net/Articles/438155/ LWN]）
+*还有一个关于MySQL的会议（[http://lwn.net/Articles/439229/ LWN]），这个我就不再班门弄斧了，哪位ＤＢ牛人可以介绍一下？
+
+=Others=
+*systemd这个项目越来越活跃了，计划替换掉sysvinit/upstart，以下是作者的blog：
+**名为“why systemd”的文章挺有煽动性：http://0pointer.de/blog/projects/why.html
+**此外还有一个系列的文章为系统管理员介绍这个新东东，大家搜索一下便可，不再罗列逐个列出它们的链接了。
+*OpenBSD这只“剌鱼”有版本了（4.9）：http://openbsd.org/49.html
+*这个对以后选择内核版本也许有些参考价值：http://www.phoronix.com/scan.php?page=article&item=linux_kernel_boot
+
+=Changelogs=
+== linux-2.6.git net/{ipv4,core} ==
+*从上期开始，net/{ipv4/core}的修改日志也放在linux-2.6.git上跟踪了，不再是net-2.6.git.
+*本月无重大变动，多是bugfix，主要分两类：解决oops、TSO功能的一致性修正。
+
+==linux-2.6.git core subsystems==
+顺延到下月一起吧。

@@ -1,0 +1,272 @@
+==EL5==
+*2.6.18-194.17.4.el5
+可靠数据报的内核实现中，函数rds_page_copy_user()漏掉了合法性检查，导致非特权用户能够提权。(CVE-2010-3904, Important)
+
+==Upstream==
+===2.6.36终于发布鸟===
+历经了８个ＲＣ版，也算是千呼万唤了～　以下主要摘译自kernelnewbies上的changelog：
+====重要修改====
+*fanotify。虽然还没有把ＡＰＩ开放出来，这又是一个“新”的文件系统变化通知框架，这个功能可谓是几经涅磐了。这回的新玩意儿是增加了几个系统调用，有些模仿epoll()的ＡＰＩ风格。代码位于fs/notify/fanotify/*，有兴趣的同学可以看看：http://lwn.net/Articles/360955/
+*KMS+KDB集成。这个功能和我们的关系不大，但的确很有意思，听上去似乎有点像softice on Linux/X.org的意思。目前仅限于Intel芯片。
+*改进桌面系统的响应能力。在ＶＭ负载较高，且正在写低速设备时（例如USB1.1），之前的内核可能会有一段时间失去响应。原因也是进入congestion_wait()的条件过于宽松。http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=e31f3698cd3499e676f6b0ea12e3528f569c4fa3
+*重写OOM，这个咱们以前提过了，不重复喽。
+*增加AppArmor支持。AppArmor也是一种强制访问控制（MAC）安全系统。与SELinux的一个显著不同在于SELinux将策略应用于文件之上，而AppArmor将策略应用于路径名之上。
+*新的内核工作队列(workqueue)实现（“Concurrency-managed workqueues”）。这是个挺重要的内核改变。之前，如果CPU数量增多，通过ps我们可以看到浩浩荡荡很多的名为"[XXX]"的进程。其中一部分原因就是workqueue在作怪。原有实现是每创建一个workqueue，就在每个CPU上建立一个内核线程为之服务。现在的行为修改为用一个集中的线程池进行管理，以杜绝过多的内核线程互相竞争。同时，也不失灵活性，使用新的ＡＰＩ也可以创建专门为workqueue服务的专用内核线程。更详细的，可以参考http://lwn.net/Articles/403891/
+*降低shmem中发生页面异常时的锁冲突，通过先行分配页面，避免二次加锁，同一个测试用例性能提高40%。
+*通过在balance_dirty_pages()减少atomic读取统计数据的次数，改善性能。
+
+====其他核心系统修改====
+*新的内核有一个关于mutex的优化：如果mutex的持有者处于运行状态，那么mutex就先不进入休眠等待，而是直接自旋。有一个问题，如果这个时候有大量的竞争者，那么持有者很可能总是在运行状态，但持有者不断切换。这时，再自旋下去就不合适了，因为这时的竞争比较严重了。因此在自旋时如果发现这种情况就应该直接进入休眠状态，不要再进行自旋优化了。简单的测试表明，这个简单修改，可以成倍地提高mutex的“可伸缩性”。见http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=9d0f4dcc5c4d1c5dd01172172684a45b5f49d740
+*VFS的“可伸缩性”修正
+**fs_struct内的rwlock修改为spin_lock。原因是这个锁保护的临界区非常小，而rwlock实现本身就需要两个原子操作。因此rwlock用在这里得不偿失。参见read_lock()实现和http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=2a4419b5b2a77f3f4537c14f7ad7df95770655dd
+**files_struct的列表不再只有一个链表维护之，换之以一个per-CPU结构，即每个ＣＰＵ一个链表。这个Per-CPU使用lg_lock保护（大概就是说读链表的时候只取得当前CPU的spinlock，写spinlock时，需要同时拿到所有CPU上的spinlock）。结果表明，性能略有上升，sys的CPU使用率有所下降。见http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=6416ccb7899960868f5016751fb81bf25213d24f
+**将vfsmount_lock切换为brlock。降低锁冲突。
+*增加了一个kbuild的make目标：coccicheck。参见：http://lwn.net/Articles/315686/　这是个很ＣＯＯＬ的工具。
+
+====其他====
+*ext3默认使用ordered挂载。见http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=aa32a796389bedbcf1c7714385b18714a0743810
+*优化vfstat()，提供dbench效率。
+
+==其他==
+*Linsched，一个可以近距离模拟Linux内核的任务调度器行为的小工具，日后优化内核时，这个恐怕是个很好的东东，记录于此。http://lwn.net/Articles/409680/
+*一个有意思的尝试使用LLVM/Clang编译内核，已经可以引导了，但有些子系统仍然无法编译通过，因为它们用了有个性的ＧＣＣ扩展，呵呵。http://lwn.net/Articles/411654/
+
+==EL6==
+===RC版===
+这个版本只对ISV开放，第三方还拿不到代码，甚至连编译好的都拿不到，ＢＳ：
+http://press.redhat.com/2010/10/18/red-hat-enterprise-linux-6-release-candidate-available-to-partners/
+
+===Split LRU===
+Linux VM的主要维护者之一，Rik van Riel，更新了关于Split LRU的wiki。在Linux内核在快速演进过程中，ＶＭ是个相对稳定的组件。这次的变化不仅仅直指核心的页面替换部分，而且，这个改进在RHEL6所使用的2.6.32内核中已经趋于稳定。因此，这里我们花些精力关注一下。
+
+以下部分文字摘译自 http://linux-mm.org/PageReplacementDesign，有兴趣的同学建议可以看看原文。
+
+在2.6.27之前ＶＭ系统有两类主要缺陷：第一，可能会错误替换掉某些页面，导致性能下降，大量的page cache页面挡在了anonymous page之前，这迫使ＶＭ替换page cache中的页面，而使大量anonymous page停留在系统内；第二，内核会扫描大量不需要替换的页面。在有巨量内存（>128GB）的系统，这造成了过高的ＣＰＵ占有率以及高度的锁竞争。
+
+新的替换方法基于以下观察：
+
+#在替换页面时，应该尽量用最小代价扫描页面列表。在有1TB内存的机器上，内核的扫描工作不应该成为可见的负担。
+#多数“页面块”是在读取大文件形成的，优先替换掉这些页面。
+#在我们没有内存进行文件预读时，或者我们在反复读取一个相同的文件时，应该替换掉其他页面。
+#文件系统的Ｉ／Ｏ操作比交换Ｉ／Ｏ高效，因此如果可能就优先替换掉文件缓冲。
+#使用引用（reference）和重复页错（refault） 数据平衡文件系统缓冲与匿名进程内存。
+#优化一般情况，同时也考虑最坏情况。ＶＭ必须在所有条件下都是强壮的，因此，最坏情况也必须工作良好。
+
+新的方法如下图所示：
+
+[[file:New26vm.gif]]
+
+上图有几个特别之处值得留意：
+
+#内核将区别对待文件系统缓冲与匿名内存。不再只是将页面区分成active_list/inactive_list，而是先按文件系统缓冲与匿名内存分类。
+#除了active_list/inactive_list分割，使用的页面替换算法也有所修正，针对文件系统缓冲使用Clock-Pro，而匿名内存则使用SEQ，两者都是比较新的方法，本质上是多保存了一些状态（历史信息），然后再选择替换页面时加以利用。
+#同时，也把“不可回收页面”（例如正在进行Ｉ／Ｏ的页面等）单独组织到一个链表中。在寻找替换页面时，这些页面不会被扫描到，降低内核的ＣＰＵ占有率。
+#仍然是从inactive_list选择替换页面，这点没有发生变化。
+
+之前内核里有一个经典的“问题负载”：顺序扫描文件，实际上这是ＬＲＵ的固有缺点，现在这点应该得到不错的缓解了。
+
+下面介绍一下这两个我们比较陌生的页面替换方法。（值得注意的是理论与实际的差距是巨大的）
+下面两节的内容主要来自于：
+
+*Clock-Pro http://www.cse.ohio-state.edu/~fchen/paper/papers/usenix05.pdf 
+*SEQ ftp://ftp.cs.wisc.edu/wwt/sigmetrics97-seq.ps
+
+比较有名的Adaptive buffer management algorithm，除了Clock-Pro，还有ARC、CAR等，但这两个算法受限于专利限制，无法普及。甚至PostgreSQL曾经实现过ARC，但最后因为专利的原因又revert掉了。同样，FreeBSD社区也曾经纠结于LRU的缺陷之中，Solaris 10所使用的页面替换算法也相当传统。Linux这回，算是现代化了一下，oh yeah!
+
+===Clock-Pro===
+同学们可以先复习一下上古的Clock/Second-chance算法：http://en.wikipedia.org/wiki/Page_replacement_algorithm#Second-chance
+
+它的主要思路是：
+
+首先定义一个概念“复用距离（reuse distance）”：在页面被访问时，页面的“复用距离”是在上次访问它之后，系统访问的其他不同页面的个数。虽然在理论上一个页面可能有多个“复用距离”，但我们只使用“最后”的那个。Clock-Pro是按照“复用距离”选择页面替换的。而LRU则是按照页面访问时它距LRU栈顶的距离（所谓的recency），即上次访问的时间长短挑选替换页面的。显然，Clock-Pro考虑了更多的历史信息。
+
+下面是具体方法：
+
+与LRU不同，Clock-Pro显式的将页面区分为hot/cold page，同时还跟踪着一部分非驻留页面（no-resident page）。
+
+下文中的“链表”即Clock算法中的“表盘”，当然，这是个循环链表。
+
+在一个页面作为cold page进入到链表中时，我们分配给它一个测试周期。在测试周期内，如果这个cold page得到访问，它会转变为hot page。如果测试周期内它没有得到访问，那么在寻找要替换的页面时，就会选择它，从链表中删除。
+
+暂时假定分别为hot-page/cold-page分配内存m<sub>h</sub>和m<sub>c</sub>，m<sub>h</sub> + m<sub>c</sub> 是总内存数m。hot page的个数也是m<sub>h</sub>，因为所有hot-page都是缓冲了（cached，我想是映射上来的意思）的。
+
+在Clock-Pro中有三只“表针”：
+
+*HAND<sub>cold</sub>，最后一个驻留的cold page（即，距链表头最远的一个cold page）. 我们会选择它所指的页面进行替换，这是开始选择替换页面的地方，等同于CLOCK算法中的表针。
+
+*HAND<sub>hot</sub>，有最大recency的hot page。这个表针位置其实指出的是hot page的边界。
+
+*HAND<sub>test</sub>，在测试周期中的最后的cold page。这个表针用于结束一个cold page的测试周期，如果它扫描了到一个非驻留页面，它会被删除掉。我们会统计跟踪的非驻留页面的总数，如果这个数字超过m，就移动HAND<sub>test</sub>。
+
+所有“表针”都沿顺时针转动。这三只表针的移动方法总结见下表：
+
+{| cellspacing="1" cellpadding="1" border="2"
+|-
+!  bgcolor="#cccccc" scope="col" | HANDs<br> 
+!  bgcolor="#cccccc" scope="col" | reference bit<br> 
+!  bgcolor="#cccccc" scope="col" | page type<br> 
+!  bgcolor="#cccccc" scope="col" | in test period<br>
+!  bgcolor="#cccccc" scope="col" | Action<br>
+|-
+| HAND<sub>cold</sub>
+| Any
+| hot 
+| Any
+| 
+*Skip
+|-
+| HAND<sub>cold</sub>
+| 0
+| cold 
+| Yes
+| 
+*Replace this page; 
+*Leave its metadata in list; 
+*Stop this HAND at next resident cold page;
+|-
+| HAND<sub>cold</sub>
+| 0
+| cold 
+| No
+| 
+*Replace this page; 
+*Remove the page from list; 
+*Stop this HAND at next resident cold page;
+|-
+| HAND<sub>cold</sub>
+| 1 
+| cold 
+| Yes
+| 
+*Mark the page hot; 
+*Reset reference bit; 
+*Move the page into list head; 
+*Trigger HAND<sub>hot</sub> movement; 
+*Stop this HAND to next resident cold page;
+|-
+| HAND<sub>cold</sub>
+| 1 
+| cold 
+| No
+| 
+*Reset reference bit; 
+*Move the page into list head; 
+*Move this HAND to next resident cold page;
+|-
+| HAND<sub>hot</sub>
+| 0 
+| hot 
+| Any
+| 
+*Mark the page cold;
+*Move this HAND forward;
+|-
+| HAND<sub>hot</sub>
+| 1 
+| hot 
+| Any
+| 
+*Reset reference bit;
+*Move this HAND forward until encountering a non-referenced hot page.
+*Mark the new found page cold; 
+*Stop at next hot page; 
+|-
+| HAND<sub>hot</sub>
+| Any 
+| cold 
+| Any
+| 
+*Stop its test period;
+*Remove it if it is a non-resident page.
+*Move this HAND forward;
+|-
+| HAND<sub>test</sub>
+| Any 
+| hot 
+| Any
+| 
+*Move this HAND forward.
+|-
+| HAND<sub>test</sub>
+| Any
+| cold 
+| Yes
+| 
+*Terminate its test period
+*Move this HAND forward.
+|-
+| HAND<sub>test</sub>
+| 0 
+| cold 
+| Any
+| 
+*Terminate its test period
+*Remove it if it is a non-resident page.
+|}
+
+所有新映射上来的页面都被看作是一个cold page，并插入到链表头部。因此，这时可能会引起HAND<sub>test</sub>和／或者HAND<sub>hot</sub>的移动。
+
+m<sub>c</sub>作为一个输入参数，更大的m<sub>c</sub>意味着保持cold page更长的时间，这可以减少页错，但会使用更我的内存保存metadata。Clock-Pro的“Adaptive”主要体现在它的m<sub>c</sub>可以随“当前复用距离”调整，如果一个cold page在测试周期中得到访问，会将其加一，反之减一。
+
+无论是模拟还是一个在Linux的原型实现，Clock-Pro都显示了良好的表现。
+
+我的理解可能有错哦，有兴趣的同学，强烈建议阅读原文ＰＤＦ。
+
+===SEQ===
+
+相对于Clock-Pro，SEQ的想法就直观多了：LRU，你不是在处理“顺序扫描”／“迭代模式”时的表现不好么？那好，来个“针尖对麦芒”，我就检测有没有顺序访问行为，如果有，就特殊对待一下－－这就是SEQ的主要思路。
+
+下面就是细节啦：
+
+*什么是一个sequence? 
+
+    一个“sequence”是一串虚拟地址连续的页面异常，可能是地址递增的，也可能是地址递减的，中间没有其中页面异常打断。我们把最新添加的页面称为"sequence"的头部。
+
+*在内存紧缺时，选择那个sequence？
+
+     SEQ只选择那些长度大于Ｌ（=20）的sequence。它在每个sequence中考察第Ｎ（=5）个最新的异常的时间；在其中选择一个最新的sequence。
+
+*在选中sequence中选择那个页面替换？
+
+     SEQ选择离head of sequence有Ｍ（＝２０）个或者更多的页面距离的内存替换掉，这些页面是先进入内存的。
+
+*在sequence当中，发生一个虚拟地址不连续的页错，怎么办？
+
+     SEQ会将这个sequence分拆成两个sequence。
+
+*没有符合要求的sequence时，怎么办？
+
+     这时使用标准的LRU
+
+==net/ipv4 changelog 2010==
+*大量地将原子操作转换为RCU
+*修复tcp_mtu_probe_success()中的一个typo，这个问题在ＲＨＥＬ５上也存在。
+*其他bugix
+==net/ipv4 changelog 2009==
+*12.15 net: 引入一个新routing metric，用于计算初始的TCP接收窗口，详见tcp_select_initial_window()。
+*12.10 tcp: 优化tcp_sendmsg()中的SGIO处理逻辑。
+*12.8  tcp: 解决在出错条件下，对retrans_stamp不当更新的问题。
+*12.4 tcp: 修复connect()与timewait socket之间一个竞界条件。
+*12.3 增加一个sysctl，使得可以内核可以接受本地源地址。这样，结合之前的修改，多个本地地址之间就可以在物理链路上通信了。
+*12.2 TCPCT(TCP_COOKIE_TRANSACTIONS) 支持, 见http://lwn.net/Articles/366986/ 更完善的抵御针对TCP的DDoS，同时可以在Server一侧避免TIME_WAIT，从而提高port的利用率。
+*12.1 ip_fragment: 当一个skb不属于某个socket，更新skb->truesize。在合并ＩＰ分片时，代表第一个分片的skb的truesize字段表示整个ＩＰ数据报的长度。但如果这个skb再次再分片时，这个字段并没有得到正确更新。从而在重复利用这个skb时导致问题。
+*11.30 tcp: 在tcp_disconnect() 清理 window_clamp。NFS会在tcp_disconnect()之后复用TCP socket结构。
+*11.12 inetpeer: 优化inet_getid()。在某些负载模式下，这个函数中inet_peer_idlock是一个竞争的焦点。
+*11.9 udp: 在某些条件下，将UDP bind()的复杂性从O(N^2)降低为O(N)。
+*11.8 ipv4: udp: 优化单播接收路径，将hash表分裂成两个。
+*11.8 net: 在创建网络设备时，指定网络名字空间。
+*11.4 tcp: 使tcp_check_req()不再依赖于IPv4的实现。
+*10.28 允许在per-route级别上禁用DSACK TCP option、TCP window scale option、TCP timestamp option。
+*10.28 在timewait socket上只解析time stamp TCP option。
+*10.19 net: 修正dst_negative_advice()，它应该检查dst是否发生变化，并按需复位sk_tx_queue_mapping。
+*10.19 ipv4/ipv6 setsockopt(IP_MULTICAST_IF) 中有不安全的__dev_get_by_index()调用，没有加锁。
+*10.19 tcp: TCP_DEFER_ACCEPT实现修正。
+*10.9 udp: 修正udp_poll() 和 ioctl() 。udp_poll() 在某些条件下可能因为错误的校验和导致丢包，但丢包过程没有加锁，可能导致sk_forward计算出错。
+*10.12 引入新的socket option SO_RXQ_OVFL，报告两个队列中frame之间的丢包数量。
+*10.7 udp: 在引导时动态调整hash表的大小，并引入一个新的内核引导参数用于定制这个大小。
+*10.7 net: 针对IPv4　listenning socket增加sk_mark查找支持。
+*10.7 ipv4: 在arp_notify打开时，如果没有赋予地址但地址发生变化时，内核会发生崩溃。见 http://bugzilla.kernel.org/show_bug.cgi?id=14330
+*10.1 net: 改进spice功能，在TCP和pipe之间的splice()，如果用户用以下方式调用：    
+    splice(socket,0,pipe,0,128*1024,SPLICE_F_MOVE | SPLICE_F_NONBLOCK );    
+它会阻塞于socket无数据可读，但不会因为pipe上无空间可写。
+*10.1 在Window scale 因子等于０时，也在SYN/ACK 和 SYN 设置相应选项，否则Server端会因为自己无法scale window，而不发送window scale选项，从而使client也无法利用window scaling option。

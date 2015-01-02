@@ -1,0 +1,87 @@
+
+= RHEL5 =
+2.6.18-238.12.1，无变化
+
+= RHEL6  =
+==2.6.32-131.2.1 =&gt; 2.6.32-131.4.1==
+这次变化不大，我们也用不到
+* 五  6月 10 2011 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-131.4.1.el6]
+** [virt] xenpv: mask MWAIT cpuid feature (Andrew Jones) [712191 712131]
+* 一  6月 06 2011 Frantisek Hrbata <fhrbata@redhat.com> [2.6.32-131.3.1.el6]
+** [virt] xenpv: zero all x86 power feature bits from cpuid (Andrew Jones) [710609 709856]
+
+==RHEL6 kernel over RHEL5==
+
+变化小并不代表Redhat这个32内核没有bug，实际上，taobao内核团队已经发现和修复了不少问题。
+
+建议大家试用我们自己的32内核，以下是下载和安装说明：
+
+http://wiki.ops.aliyun-inc.com/index.php/RHEL6_kernel_over_RHEL5
+
+=Upstream=
+
+3.0-rc5发布，估计离3.0已经不远，下月就可以见到了。h-online上已经有文章在介绍它的新特性了，我们下次再看～
+
+=内核文章摘要=
+
+==Ext4 snapshot concerns==
+http://lwn.net/Articles/446618/
+
+针对Ext4的snapshot功能补丁横空出世，虽然有些争论，比如有人认为在这个上面花精力，还不如去完善btrfs；有人认为目前ext4要支持disk格式变体越来越多，如果任由这种情况持续下去，会在ext4生命期（以ext3的经验看，大约是10年）内造成很大的维护代价。但Tso认为这是个很重要的功能，关键是有强劲的需求，因而只要这个补丁足够可靠，就会合并进去，他担心会失去一些用户。事实上，有些公司已经将这个功能集成进自己的产品中了。
+
+==On vsyscalls and the vDSO==
+http://lwn.net/Articles/446528/
+
+vsyscall是我们的老朋友了，比如，它可以让我们不切换进内核空间就能够得到系统时间（gettimeofday()），但我们知道这个机制也有一些致命的问题，比如说它可能被溢出攻击也不够灵活。因此，我们有了一个替代品vDSO，两者原理类似，但vDSO更为灵活。文章写得主要是vsyscall的变化，新的vsyscall不再是“V”的syscall了，为了规避安全问题，它得到了简化，并且真的会进入内核！但只有使用新版本的glibc才能使用vDSO。此外，vDSO还会进行地址随机化，虽然有人发现Redhat系统在使用这个地址随机化时，遇到了prelink性能下降的问题，但已经解决了。
+
+如果我们发现gettimeofday()的性能下降了，一定得记得vsyscall，已经不V了。
+
+==A reworked contiguous memory allocator(CMA)==
+http://lwn.net/Articles/447405/
+
+又是老问题，如果内核需要大块连续的物理内存怎么办？目前还没有很好的方案。传统上这个需求主要来自于不支持SGIO的设备，它们做DMA需要大块连续物理内存。内核新近加入的THP（transparent huge pages）功能使得这种需要更为频繁。解决这个问题的一般思路是在引导内核时，就预留一大块连续物理内存，然后单独管理。虽然这个方法能够工作，但问题在于这些连续物理内存空闲时，它们也无法为其他子系统使用，因为它们已经脱离了内核内存管理机制的管辖范围。这也是上个CMA存在的主要缺点。新版本的CMA，不再要求在引导预留一大片内存，而是动起MOVEABLE页面的想法。在需要内存时，就从MOVEABLE的页面中提取。所谓MOVEABLE页面基本上就是那些通过page table访问的内存（这个说法其实并不是很确切），因此可以通过修改页面映射的方法，透明地把页面移动走。这里面涉及到的细节很多，文章写了一些，比如如何管理这些连续内存；如何bootstrap这个功能。短期内这个补丁还不会合并到社区中，但已经没有本质障碍了。
+
+后话，一个问题是既然有了huge page，为什么还要CMA？答案是两者需求背景不同，设备需要的连续内存往往较大，有时候是10MB，而huge page只能提供2MB或者4MB的大小国；并且，设备内存对于内存对齐的约束也没有huge page那么强。
+
+==The problem with prefetch==
+ http://lwn.net/Articles/444336/
+
+作为x86体系结构设计中的一种软件／硬件的平衡，x86设计者（Intel和AMD都有）提供了prefetch指令，可以让程序员自己决定把那段内存提前加载进CPU cache中。读过x86处理器手册的同学一定知道prefetch指令可不是字面上那么简单。一直以来，内核中遍历双链表的代码中都在使用这个机制。一个令人惊奇的结果是如果我们去掉双链表中的prefetch，一些典型负载居然变快了，比如编译内核本身。Ingo进一步验证，引入prefetch会带来大约0.5%的性能损失，至少对于x86处理器是这样。Linus认为这是因为编译内核时会有大量查找hash表的操作，而每个冲突链都比较短，这样针对NULL指针的prefectch会导致额外的TLB miss和pipeline stalling，而Ingo的测试结果进一步表明，NULL指针的prefetch有大约20个processor cycle的花销。Ingo也测试了去掉针对NULL指针的prefetch的情况，性能有所改观，但仍然低于直接去掉它的性能。另一个prefetch陷阱在于，在处理器的内存压力很高的时候，显式使用prefetch指令可能也是无效的，因为硬件预取机构已经处于满载状态了。
+
+==Object-oriented design patterns in the kernel==
+http://lwn.net/Articles/444910/ 和 http://lwn.net/Articles/446317/
+
+恭喜“模式控”：“模式”已经成功渗透到内核代码中了。只是我个人觉得，文章有一点不合适：它所介绍的“模式”更像是“实现模式”，而不是“设计模式”。我估计在座的同学中，比我熟悉模式的大有人在，文章也很简单，我不班门弄斧了。
+
+==Mobile Users Beware: Linux Has Major Power Regression==
+http://www.phoronix.com/scan.php?page=article&item=linux_mobile_uffda
+
+Phoronix的测试团队发现内核2.6.38（Ubuntu 11.04）在电能消耗上，比之前的内核有显著增长。有些条件下，居然高出了30％之多。这个问题源于一个针对BIOS的ACPI table bug的修正补丁，这个补丁默认会关掉Active state power management，否则在遇到某些有bug的BIOS时会使系统hang起来。实际上，Windows也有类似的workaround方式，但问题是有些硬件厂商只针对Windows平台做完整测试，Linux社区与硬件厂商的之间的距离还需要进一步缩短。
+
+后话，这个问题可以通过加上内核引导参数：pcie_aspm=force（在grub的配置文件中的kernel行加上就OK了）暂时绕过，预计3.1版本的内核会解决这个问题。
+
+==2011 Kernel Summit Planning starts==
+http://lwn.net/Articles/449386/
+
+开始筹备，时间是10月24-26日，这次是三天（以往是两天），主页在此：http://ksummit2011.kernel.org/。
+持续关注，最后：“If you only know someone via e-mail, it's lot easier to get into flame wars.  But after you've met someone, broken bread and drunk beer with them, it's easier to work with them as a colleague and fellow developer.”，原来Kernel Summit也少不了吃喝活动的哦～
+
+==Netconf 2011==
+ http://lwn.net/Articles/448797/
+
+6月中旬已经开完了。有几个主题挺有意思：比如在10Gb的网络上，虚拟化的网络性能远低于物理网络；David Miller希望删除IPv4的路由缓冲功能，原因是规避DDos攻击；IPv6的协议栈仍然有一些小问题需要解决；还有几个纯测试性的slides。关心网络的同学可以参考一下。
+
+=其他=
+==内核相关==
+*Linux kernel to fully support Xen: Too little too late?  http://searchservervirtualization.techtarget.com/news/2240036580/Linux-kernel-to-fully-support-Xen-Too-little-too-late
+*Rebooting，执行满清十大酷刑之一“重启”的各种方式 http://mjg59.dreamwidth.org/3561.html
+
+==编译器相关==
+*GCC Compiler Migrating To Be More C++ Based，GCC代码里的全局变量令人抓狂，看起来GCC社区终于也快承受不了，这样干，新兵很难进去的 http://www.phoronix.com/scan.php?page=news_item&px=OTU5Nw
+*GCC 4.6.1 released http://gcc.gnu.org/gcc-4.6/changes.html
+*PathScale Open-Sources The EKOPath 4 Compiler Suite，这个NB，不少指标超过GCC了
+**http://www.phoronix.com/scan.php?page=article&item=pathscale_ekopath4_open&num=1
+**http://lwn.net/Articles/447529/
+**这是中文的，据说PathScale在打造"CUDA killer"，不明真相，持续围观 http://www.lingcc.com/category/tech/open64_tech/
+*21 Years of Python，看到这个标题，让我想起了“敌营十八年”...  http://perspectives.mvdirona.com/2011/05/23/GuidoVanRossum21YearsOfPython.aspx
+*The Go Programming Language, or: Why all C-like languages except one suck 如果Go社区能够壮大，不是Google一枝独大，也许会很有前途 http://www.syntax-k.de/projekte/go-review

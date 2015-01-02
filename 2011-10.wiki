@@ -1,0 +1,153 @@
+=Redhat=
+== RHEL5  ==
+
+2.6.18-274.3.1 -&gt; 2.6.18-274.7.1 
+
+*Revert: [xen] passthrough: block VT-d MSI trap injection (Paolo Bonzini) [716301 716302] {CVE-2011-1898}bogon kernels]# rpm -qp --changelog kernel-2.6.18-274.7.1.el5.src.rpm &gt; a 
+*[net] bridge: fix use after free in __br_deliver (Amerigo Wang) [730949 703045] {CVE-2011-2942}* [misc] remove div_long_long_rem (Prarit Bhargava) [732879 732614] {CVE-2011-3209} 
+*[net] be2net: fix crash receiving non-member VLAN packets (Ivan Vecera) [736430 730239] {CVE-2011-3347}@bogon kernels]# vim a 
+*[net] be2net: Use NTWK_RX_FILTER command for promiscous mode (Ivan Vecera) [736430 730239] {CVE-2011-3347} 
+*[net] be2net: non-member vlan pkts not received in promisc mode (Ivan Vecera) [736430 730239] {CVE-2011-3347} 
+*[net] be2net: remove bogus unlikely on vlan check (Ivan Vecera) [736430 730239] {CVE-2011-3347} 
+*[x86] nmi: make NMI_NONE default watchdog in x86_64 hvm guests (Laszlo Ersek) [739823 707966] 
+*[fs] proc: fix compile warning in pdeaux addition (Jarod Wilson) [732775 675781] 
+*[fs] proc: Fix procfs race vs rmmod or hot-remove (David Howells) [732775 675781] 
+*[net] Compute protocol seq numbers and fragment IDs using MD5 (Jiri Pirko) [732662 732663] {CVE-2011-3188} 
+*[crypto] Move md5_transform to lib/md5.c (Jiri Pirko) [732662 732663] {CVE-2011-3188} 
+*[fs] nfs: Fix client not honoring nosharecache mount option (David Jeffery) [734772 730097] 
+*[mm] avoid wrapping vm_pgoff in mremap and stack expansion (Jerome Marchand) [716543 716544] {CVE-2011-2496} 
+*[mm] Fix incorrect off-by-one centisec dirty values (Larry Woodman) [733665 691087] 
+*[net] bnx2x: fix bringup of BCM57710 (Michal Schmidt) [737475 680411] 
+*[virt] xen/netfront: no disable s/g when renegotiating features (Paolo Bonzini) [738392 733416] 
+*<span style="color: rgb(0, 0, 255);">[fs] aio: fix aio+dio completion path regression w/3rd-party bits (Jeff Moyer) [734157 727504]</span>
+*[virt] xen: Allow arbitrary mtu size until frontend connected (Paolo Bonzini) [738389 697021] 
+*[misc] hypervisor: fix race in interrupt hook code (Prarit Bhargava) [730689 692966] 
+*[net] cnic, bnx2: Check iSCSI support early in bnx2_init_one (Neil Horman) [734761 710272] 
+*[net] igb: fix WOL on 2nd port on i350 (Stefan Assmann) [730682 718988] 
+*[misc] irq: fix interrupt handling for kdump under high load (Stefan Assmann) [728521 720212] 
+*[serial] ifdef for powerpc, to only add functionality to this arch (Steve Best) [732377 707051] 
+*[serial] 8250: Fix capabilities when changing the port type (Steve Best) [732377 707051] 
+*[serial] 8250_pci EEH support for IBM/Digi PCIe 2-port Adapter (Steve Best) [732377 707051] 
+*[serial] 8250_pci: Add support for Digi/IBM PCIe 2-port Adapter (Steve Best) [732377 707051] 
+*[fs] ecryptfs: Add mount option to check uid of mounting device (Eric Sandeen) [731173 731174] {CVE-2011-1833} 
+*[scsi] qla2xxx: Re-add checks for null fcport references (Chad Dupuis) [736275 728219] 
+*[net] ipv6: make fragment identifications less predictable (Jiri Pirko) [723430 723431] {CVE-2011-2699} 
+*[net] ipv6: Remove unused skb argument of ipv6_select_ident (Jiri Pirko) [723430 723431] {CVE-2011-2699} 
+*[misc] taskstats: don't allow duplicate entries in listener mode (Jerome Marchand) [715449 715450] {CVE-2011-2484} 
+*[net] gro: Only reset frag0 when skb can be pulled (Herbert Xu) [726553 679682] {CVE-2011-2723} 
+*[xen] passthrough: block VT-d MSI trap injection (Paolo Bonzini) [716301 716302] {CVE-2011-1898} 
+*[xen] iommu: disable bus-mastering on hw that causes IOMMU fault (Laszlo Ersek) [730342 730343] {CVE-2011-3131} 
+*[usb] auerswald: fix buffer overflow (Don Zickus) [722395 722396] {CVE-2009-4067} 
+*[fs] cifs: fix possible memory corruption in CIFSFindNext (Jeff Layton) [732870 736654 732869 732471] {CVE-2011-3191} 
+*[fs] cifs: revert special handling for matching krb5 sessions (Jeff Layton) [697395 697396] {CVE-2011-1585} 
+*[fs] cifs: check for NULL session password (Jeff Layton) [697395 697396] {CVE-2011-1585} 
+*[fs] cifs: fix NULL pointer dereference in cifs_find_smb_ses (Jeff Layton) [697395 697396] {CVE-2011-1585} 
+*[fs] cifs: clean up cifs_find_smb_ses (Jeff Layton) [697395 697396] {CVE-2011-1585} 
+*[net] be2net: account for skb allocation failures (Ivan Vecera) [733152 730108] 
+*[net] bnx2x: downgrade Max BW error message to debug (Michal Schmidt) [732440 727614] 
+*[net] sock: do not change prot-&gt;obj_size (Jiri Pirko) [736742 725713] 
+*[net] be2net: Fix Tx stall issue (Ivan Vecera) [732946 722549] 
+*[net] be2net: rx-dropped wraparound fix (Ivan Vecera) [732945 722302] 
+*[net] be2net: fix netdev_stats_update (Ivan Vecera) [732945 722302] 
+*[char] tpm: Fix uninitialized usage of data buffer (Stanislaw Gruszka) [684672 684673] {CVE-2011-1160} 
+*<span style="color: rgb(0, 0, 255);"> [fs] ext4: Fix max size and logical block counting of extent file (Lukas Czerner) [722562 722563] {CVE-2011-2695}</span>
+*<span style="color: rgb(0, 0, 255);">[fs] nfs: have nfs_flush_list issue FLUSH_SYNC writes in parallel (Jeff Layton) [730686 728508]</span> 
+*[xen] mm: fix race with ept_entry management (Andrew Jones) [730685 729529] 
+*[xen] hvm: support more opcodes for MMIO (Paolo Bonzini) [728518 723755]
+
+== RHEL6 ==
+
+2.6.32-131.17.1，木有新的版本发布
+
+=Upstream=
+==3.1发布==
+3.1的内核发布了，以下是新特性摘要，主要翻译自h-online和kernelnewbies上的材料：
+
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-1-Networking-1323463.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-2-Storage-and-filesystems-1338160.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-3-Architecture-infrastructure-virtualisation-1345178.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-1-Part-4-Drivers-1346605.html
+
+===网络===
+*改进ipset的内核支持，例如：可以将一个IP范围自动在内部转换为网络形式；支持以“IP地址集／掩码／接口”的形式指定参数，这在输入／输出地址过滤时非常有用。
+*对macvtap和vhost-net的发送功能的零拷贝特性支持，这可以提高虚拟化环境下的网络性能。但vhost-net的这个功能仍然处于试验状态。
+*其他的值得留意的更新包括： 
+**NFC子系统的支持、PPC64的BPF JIT支持。
+**各种驱动程序的更新，尤其是wifi驱动。
+
+===存储与文件系统===
+*Ext3: 默认打开barrier挂载选项，这会降低性能但提高了可靠性。
+*Ext4: Fstrim优化。Fstrim的功能是通知文件系统（内核）释放掉其不使用的存储块，这个功能与SSD联动起来，很有吸引力。通过在group内增加保存trim状态，扫描时检查这些状态避免额外操作从而提高性能。例如：
+<pre>
+without the patch:
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m5.505s
+user 0m0.000s
+sys 0m1.224s
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m5.359s
+user 0m0.000s
+sys 0m1.178s
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m5.228s
+user 0m0.000s
+sys 0m1.151s
+
+with the patch:
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m5.625s
+user 0m0.000s
+sys 0m1.269s
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m0.002s
+user 0m0.000s
+sys 0m0.001s
+[root@boyu-tm linux-2.6]# time ./ftrim /mnt/ext4/a
+real 0m0.002s
+user 0m0.000s
+sys 0m0.001s
+</pre>
+*btrfs: 改进锁机制，改进高负载下的读性能。
+*其他：EFI提供了一块“不易挥发”的存储区域，内核通过pstore(platform persistent storage)功能将oops/panic信息保存在这个位置上，以便于故障诊断；软RAID支持坏块管理；VFS层的SEEK_HOLE/SEEK_DATA支持，这样，在复制文件时，再也不会将文件空洞“复制”到零字节区域了。
+
+===基础架构（Infrastructure）及虚拟化===
+*Xen: 继续增强了对Xen Dom0功能的支持，例如允许VGA模式；通过集成Xen PCI后端从而可以在Xen Guest中使用PCI/PCIe的Pass through功能；Paravirtualised guest的PCI SR-IOV支持；完善气球驱动，例如支持hot-plug、使用transcendent memory等等。
+*KVM: 初步支持在Intel处理器上从Guest中运行另一个Guest，即Nested Virtualisation；支持Intel Ivy Bridge处理器的SMEP (Supervisory Mode Execute Protection) ；vhost-net的zero-copy TX优化；实现steal time支持，见https://github.com/torvalds/linux/commit/c9aaa8957f203bd6df83b002fb40b98390bed078
+*Writeback: 除了拆解inode_wb_list_lock为per-BDI的，从而降低了锁冲突（在多文件系统场景下效果不错）之外，最近合并的吴峰光的“IO带宽估算”补丁与之前的一些修改，合称为"Dynamic writeback throttling"，这个功能进一步改进了写回机制。地球程序员都知道，“写回”就是把dirty pages写入到可持久存储上，但故事并不简单：传统做法是基于这样一条假定：“the processes which are contributing the most to the problem should be the ones to suffer the most for it.”，个人理解大概就是“恶有恶报”的意思。在内核里对应的报应函数就是balance_dirty_pages()，调用这个函数的进程会进入启动同步写入dirty pages过程，直到dirty pages的比例下降到一定比例，之后才允许该进程继续生成更多dirty pages。这个导致一些问题：如果是内核本身在做背景写回，内核可以从容地写入大块的数据（在背景写回的时间间隔里文件系统会试图写入连续数据），而因为balance_dirty_pages()这个“第二writeback source”的存在，干扰了背景写回的这个假定，从而可能导致含有更多seek的小规模写回操作。于是，"Dynamic writeback throttling"出现了，峰光的方法：对作恶进程应还是有的！但报应函数不同了，它不再启动任何写回过程，而是简单地等待一段时间，但等待的时间是动态计算的，可长可短。实现这个想法的补丁多是在计算等待时间的启发式方案，比如“全局dirty pages上限”、“最大暂停时间”、“调整I/O单元大小”等。
+*SLUB:slub是目前内核默认的slab分配策略，但一些场景下，仍然是旧的slab实现更快。这次在分配／释放路径上使用无锁方案，前提条件是硬件平台支持cmpxchg原子操作。
+
+==Linux Kernel Summit 2011==
+https://events.linuxfoundation.org/events/linux-kernel-summit
+
+目前还没有公开的详细报道，下期再介绍吧
+
+= 文章摘要 =
+===Better kernels with GCC plugins===
+  http://lwn.net/Articles/461696/
+
+grsecurity提供了一种内核安全防护机制的新思路：利用GCC plugin在编译内核时插入安全代码。这样在尽量少修改内核的基础上达到改进安全性的目的，但另一方面，这种透明安全机制也使程序员难以代码做到“所见即所得”。目前，这个plugin能做到的事情有：
+# 只包括函数指针的结构体，无论其成员是否声明为const，都强制声明为const；
+# 生成kmalloc()的请求大小参数历史。
+# 嵌入防止在内核数据段上执行的汇编代码。
+# 嵌入跟踪内核栈使用情况的汇编代码，等等。
+===Greedy hrtimer expiration===
+  http://lwn.net/Articles/461592/
+
+许多硬件平台都提供了硬件高精度定时器（Hrtimer，High-resolution timer），能够可靠地以微秒／纳秒级精度触发“时钟”中断，但内核里面的hrtimer用户一般只需要“一定时间间隔”之内发生中断就可以了，并不总是要求那么确定的时间点，因此，如果某些特定时间点上如果系统比较轻闲的话，就可以考虑多做些timer上的工作。但根据这个特征而做的优化努力遇到了一些障碍－－目前，在hrtimer中注册的事件是按上限时间（hard limit）组织成了一棵红黑树，如果我们希望按下限时间（soft limit）处理摘取事件的话，最简单的方案就是要么遍历整个红黑树，要么是建立另一棵以下限时间为键的红黑树，但这恐怕得不偿失。怎么办呢？利用一种称之为Argumented red-black tree的数据结构。这种数据结构中，树的结点中除了保存指针和key之外，还会保存一个称之为argument的成员，这个成员由红黑树的用户自己解释。在这个场景下，argument保存该事件及其下层事件（即其子树）的最小下限时间，然后，在遍历时，如果发现开始结点右子树中某个结点的下限时间超过了开始结点的下限时间就可以提前结束遍历了。这个链接上有一个示意图，有兴趣的同学可以参考一下。我想，本质上一种在二叉树上的二级排序的方法吧。
+
+===Idle and stale page tracking===
+  http://lwn.net/Articles/461461/
+Google又为memory cgroup贡献了个有意思的东东。Google希望充分利用机器上的资源，其中最重要的资源之一就是内存了，现在他们正在从fake numa向cgroup切换，其间发现一个问题，虽然cgroup可以设置内存使用限制，但这个限制却不能根据实际运行情况动态变化。例如，有些“大组”内虽然有空闲内存，但却不能给其它很紧张的“小组”使用。为了解决这个问题，第一步是需要跟踪页面的使用情况。Google的方法是引入一个内核线程kstaled，每隔２分钟（默认）扫描一下全部页面，如果在这个间隔内页面被访问过，就增加对应页面的一个８位计数器，这个计数器保存了“page age”。根据这个值，即可判断出idle pages。为了抵消负载突然变化带来的副作用，Google还引入了一个stale pages的概念，如果一个clean page处在idle状态超过了一定时间（管理员可配置），就认为它是一个stale page，如果stale pages发生了变化，就反应出系统负载有所变动。要是MMU可以在设置page access位自动记录page的位置，也许就不需要内核这么麻烦了。不管怎么说，下一步，就是如何利用这些信息了。
+
+===Limiting system calls via control groups?===
+  http://lwn.net/Articles/463683/
+“限制某些进程做系统调用”，这个主题在最近Linux安全峰会中的讨论非常热烈。有许多办法可以达到这个目的，其中Łukasz Sowa的一个主意是利用cgroup，做法很直接简单：限制一个syscall group内的进程只能使用某些系统调用。但“理想很丰满，现实很骨感”同样适应于此，这种方法在实践上虽然很不少问题需要解决掉：使用系统调用号设置cgroup不太方便；然后性能需要改进，据Sowa报告，他的实现在root group中有5%的性能损失；此外，目前的实现只限于x86平台上，因为Sowa的实现是修改了内核中的汇编代码。更有一些参会者，认为直接限制系统调用的可用性，不够灵活，因为那些能够造成对系统攻击的系统调用往往也是完全常规任务所必须的系统调用，因此，我们需要更细粒度的安全机制。总的来说，这个问题上的解决方案还比较模糊，讨论没有明确的结果。
+
+=其它=
+*Dennis Ritchie, Creator of UNIX and C, Dead at 70 http://en.wikipedia.org/wiki/Dennis_Ritchie
+*23rd ACM Symposium on Operating Systems Principles (SOSP)  http://sosp2011.gsd.inesc-id.pt/
+*Securely deleting files from ext4 filesystems http://lwn.net/Articles/462437/
+*Whither btrfsck? http://lwn.net/Articles/462543/
+*Kernel Developers Share Security Tips http://www.serverwatch.com/server-tutorials/kernel-developers-share-security-tips.html
+*How to lock down Linux http://www.zdnet.com/blog/open-source/how-to-lock-down-linux/9665
+*Juniper Embraces OpenFlow http://www.enterprisenetworkingplanet.com/netos/juniper-embraces-openflow.html

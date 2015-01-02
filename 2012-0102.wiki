@@ -1,0 +1,175 @@
+=Redhat=
+
+今后给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+RHEL 5.8 发布。
+===版本===
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-274.12.1.el5.src.rpm
+===变更===
+====重要变更====
+#大量针对SCSI/NIC上的驱动更新。
+#反向移植HIDRAW设备支持。
+#大量针对epoll/procfs等的安全修正。
+
+====[[kernel-2.6.18-308 changelog|详细变更列表]]====
+
+== RHEL6 ==
+===版本===
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.4.2.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.2.1.el6.src.rpm
+===变更===
+====重要变更====
+# [arch] 增加对Intel新处理器SandyBridge的支持
+# [dm] 支持软RAID 4/5/6 基本功能
+# [ext4] Lazy inode table initialization, Batched_discard, 
+# [libata] 支持超过512字节的扇区(sector)
+# [mm] 更好的THP支持，改进memcg在处理OOM的行为。
+# [net] netfilter的ipset支持
+# [net] 支持xps
+# [net] 增大初始的TCP拥塞窗口和接收窗口
+# [tools] perf的大量更新，例如支持cgroup, evlist, 改进perf top界面等。
+
+====[[kernel-2.6.32-220.4.2 changelog|详细变更列表]]====
+
+=Upstream=
+
+3.2发布。3.3也不远了，已经rc5了，3.3的网络子系统恐怕会比较多。
+
+我们来看看3.2内核的变化，虽然有些迟了 :)
+
+==网络子系统==
+#TCP恢复阶段的PRR。这个我们以前介绍过，可以参考[[内核月报2011-09]]
+#驱动程序源文件组织结构的清理。
+#更新一些无线驱动，引入支持NFC等。
+
+==文件系统==
+#ext4：新特性bigalloc，这个我们以前介绍过，可以参考[[内核月报2011-12]]。Ts‘o还改进了ext3/ext4的内存块分配算法，这样在使用一些互相“冲突”的挂载选项时，ext4会有更好的表现。Ts’o在LinuxCon Europe 2011上指出，目前ext4在标准配置（标准挂载选项，无论是否启用journal）下可以很稳定的工作，但不常用的挂载选项仍然缺少测试。
+#btrfs：增加预读功能。改进Scrub，btrfs已经不需要显式地要求运行scrub，在发现坏块时能够自动使用冗余拷贝满足读需要。
+
+==体系结构支持==
+#在x86_64上使用SSE3/AVX指令优化SHA1加密算法的实现。开发自测的结果：在Core 2 Quad环境下，IPSec连接的吞吐量从344提升到464 Mbits/s。
+#避免AMD's Bulldozer处理器L1 cache的性能退化;支持Ivy Bridge处理器的随机数生成器，更多处理器的EDAC支持;支持Hexagon CPU架构。
+
+==核心子系统==
+#处理器“带宽”控制。之前我们就可以限制进程使用处理器资源的比例，但如果不存在处理器资源竞争的话，CFS并不限制进程任意使用处理器。这个新功能的目标就是为进程施加一个最大上限，即使有空闲处理器资源进程也只能达到设置的使用率，以达到进程间的”延迟隔离“目的。
+#Writeback的改进。这个主要由吴峰光设计实现的改进讨论已久，现在终于出现在3.2内核里了。依我的肤浅理解，总结一下：writeback的改进可以归结为两点：减少触发点;（2）动态调整触发writeback动作的阀值。
+##减少触发点，主要指的是balance_dirty_pages()。在这个函数里，在发现系统的脏页达到一定程度时，进程会启动同步writeback过程，这个过程会让进程处于停顿状态。这种工作方式有几个问题：同时写入多个inode时，底层块子系统无法有效地合并块请求; 多个并发路径可能造成破坏缓存的局部性和锁冲突; 发出的写回请求大小固定，无法根据块设备调整; 长时间阻塞影响用户体验的响应性;未预期的write()制约I/O pipeline的高效运转。新的工作方式，这个函数也不再启动同步写回，而是根据系统脏页比例、BDI脏页比例、其他运行历史信息计算出来一个暂停时间（最小4ms，最大200ms），从而避免了进程长时间的停顿在这个函数中。我理解，去掉这个“同步写回点”是这一系列修改的最重要的动机。
+##动态调整触发writeback动作的阀值，这是为了适应以上变化所必须做的调整。先说之前的内核行为很简单：系统的脏页总数超过某个阀值就启动“throttle”（回收脏页），低于即停止。新的机制不再“01游戏”，分别考虑全局脏页比例和BDI上的脏页比例。并且阀值的计算方法也考虑了更多的因素，比如bdi的带宽、同一个BDI上的任务数量等。这两种脏页换算成阀值的方法也不尽相同，细节可以参考下面的链接2。一个比较详细的但可能有些过时的介绍，可以在LWN上找到。
+##此外，还根据USB stick/JBOD等情况做了一些调整。
+##更准确得参考以下几个链接了：
+###http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=143dfe8611a63030ce0c79419dc362f7838be557
+###http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=6c14ae1e92c77eabd3e7527cf2e7836cde8b8487
+###https://lwn.net/Articles/456904/
+#快速IPC机制:cross memory attach。这个功能的设计目标是优化MPI在多处理器的IPC负载。之前的主要方式是使用共享内存，每次通信需要两次复制操作。而cross memory attach只需要一次，它允许源进程向目标进程的地址空间写入数据。这个功能引入了两个新的系统调用：process_vm_readv()和process_vm_writev()。测试表明，性能提升很明显，平均下来有30%~50%。
+
+==参考链接==
+#H-online Coming in 3.2
+##http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-2-Part-1-Networking-1379085.html
+##http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-2-Part-2-Filesystems-1387311.html
+##http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-2-Part-3-Architecture-1390730.html
+##http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-2-Part-4-Infrastructure-1395236.html
+##http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-2-Part-5-Drivers-Update-1396159.html
+#Kernel changelogs
+##http://kernelnewbies.org/Linux_3.2
+#3.2 merge window
+##http://lwn.net/Articles/465066/
+##http://lwn.net/Articles/465738/
+#3.3 merge window
+##http://lwn.net/Articles/475405/
+##http://lwn.net/Articles/474645/
+
+=文章摘要=
+
+==A sys_poll() ABI tweak==
+　　http://lwn.net/Articles/483078/
+
+　　poll()系统调用有三个参数，其中的timeout参数是int类型。但由于历史（未知）原因，内核在内部使用这个参数都是long类型的。在多数情况下不会触发什么极端问题：对于负值参数，32位系统上int和long的长度相同，没有问题；64系统上，glibc可以适当做符号扩展；但如果在64系统上运行32位程序问题就出现了，这时glibc不会做任何额外工作，直接将int传递了进去。这样内核就获取了一个很大的正值timeout参数。解决这个问题的方法是条条大路通罗马，但Linus先选择了最简单的方式，将内核中的数据类型修改为int。这么做有一些风险，因为可能会有应用使用64位的timeout参数，这时只能靠应用替换掉，或者绕过glibc了。如果的确有应用受到了负面影响，再切换回更复杂的修改方式。
+
+　　这是个典型的pragmatic idea.
+
+==The Linaro Connect scheduler minisummit==
+　　http://lwn.net/Articles/482344/
+
+　　在Linaro Connect开了次关于Linux调度子系统的小型峰会。主要的讨论目标是
+
+#规划调度子系统对ARM新系统big.LITTLE需要的调整。
+#在调度和其他子系统中结合电源管理（节能）特性。
+#提供可用的CPU上线/下线机制。
+　　
+所有故事都从ARM big.LITTLE开始：ARM big.LITTLE系统由Cortex A7和A15处理器组成，这两种处理器都属于ARM v7架构，执行完全相同的指令。A7功耗低但性能也差一些，A15反之，性能高但能耗高一些。这个系统的一种用法是成对使用A7/A15处理器，但同一时间内只使用每对处理器的一个。这意味着需要在两颗处理器之间互相切换，而有些实现因为温度限制只能把A15处理器短暂运行一段时间，而有些处理器则没有针对A15的运行时间限制。处理器的切换是由固件完成，但Grant Likely、Nicolas Pitre和Dave Martin正在将这个功能移到内核中完成。
+
+　　这种“半对称系统”带来了一系列挑战：例如，如何benchmark，如何解释benchmark的结果？硬件/软件的并行开发工作如何展开？如何判断什么时间，怎么快速切换处理器？其中一个重要技术挑战就是“怎么快速切换处理器”。现有的cpu hotplug机制需要数秒的时间，理想的电源管理操作时间幅度应该在5ms左右；再有，现在CPU hotplug使用stop_machine()机制，这会影响系统内的所有处理器，从而导致更多的延迟，这在实时和HPC环境下是不可接受的；第三，要下线的处理器的“工作队列”上可能有许多等待处理的工作，迁移这些工作目前也是一个非常耗时的地方；还有其他一些复杂之处，例如：硬件中断和任务的处理器亲和性，SMP上的唤醒机制，cpuset等。这些都还没有确定解决方案。要么，我们得改进CPU hotplug，要么推倒重来。这次小型峰会的成果不少，确定了短期/中期/长期的工作目标，详细情况参考上面的LWN链接吧。
+
+==Intel's upcoming transactional memory feature==
+　　http://lwn.net/Articles/480018/
+
+　　这片文章引用了Intel® Software Network上的一篇Blog：展望了Intel代号为Haswell的下一代处理器架构上一个新特性：Transactional Synchronization Extension（TSX）。它可以让我们在得到使用粗粒度锁的方便性的同时，也能够得到细粒度锁的高性能。由程序员指定一段内存区，硬件动态检查进入这块区域的线程是否需要串行化。这一新特征，已经在新的GCC/binutils上有了对应的实验补丁。
+
+　　这个扩展提供了两种软件接口，Hardware Lock Elision（HLE），这是两个指令前缀扩展，保持了向前兼容性；Restricted Transactional Memory (RTM)，引入了一系列新指令，在旧处理器上执行这些指令会导致未知指令异常。
+
+==Memory power management==
+　　http://lwn.net/Articles/479886/
+　　http://lwn.net/Articles/446493/
+
+　　内存也可以玩电源管理的！有估计说大概有5%~15%的电源消耗在内存上。而支持PASR特性的系统可以将内存置于Partial Array Self Refresh（PASR）模式下，这时对应的内存内容都不再可用，但可以降低能源消耗。去年的文章讨论了支持这个功能的几种实现方式：memory hotplug, zones-based, regions-based。新的文章介绍了新版补丁的一些工作细节，不算难懂，有兴趣的同学自行翻看啦。
+
+==What happened to disk performance in 2.6.39==
+　　http://lwn.net/Articles/478440/
+
+　　Herbert Poetz报告在他的SSD笔记本电脑上之前可以达到250MB/s的性能，但升级到2.6.39之后性能剧烈下滑到25-50MB/s。这个问题的解决方案比较简单，通过研究解决方案，我们可借以理解内核的块子系统的工作内幕：首先，介绍2个概念：（1）readahead，这是个众知周知的技术，可以提高顺序读取磁盘的应用性能。（2）Plugging是指一段时间内停止向底层I/O设备提交请求，这么做动机是为了“堆积”足够数量的请求，以利于请求的合并/排序，以及应用某些公平性策略。
+
+　　从2.6.39开始，plugging的处理机制发生了很大变化：现在由提交I/O请求的代码显式进行plug/unplug操作，因此执行预读和执行buffer I/O（generic_file_aio_read()）两处代码路径都会执行这个操作。想像这么一种情况，进程在读取1MB数据，此时它已经plug了对应块设备，而预读代码也希望读取128KB，所以，它也会执行plug/unplug操作。因为在同一个进程上下文内，之后的unplug其实是无效的，块设备还在1MB读取过程中plug状态中，因此，预读请求并没有直接发送给硬件，于是预读就被”吃掉“了，性能出现严重下降。解决方案也很简单，将plug/unplug代码从generic_file_aio_read()外部移植到内部就OK了。这样，两个同一个进程上下文的plug/unplug就不会嵌套了。
+
+==Betrayed by a bitfield==
+
+　　http://lwn.net/Articles/478657/
+
+　　GCC又来冒泡了，不过这次实在算不上是个“好泡“。Jan Kara报告说在btrfs实现中遇到一例spin lock字段被意外写坏的情况：
+
+<source lang=c>
+    struct btrfs_block_rsv {
+	u64 size;
+	u64 reserved;
+	struct btrfs_space_info *space_info;
+	spinlock_t lock;
+	unsigned int full:1;
+    };
+</source>
+
+　　在某些体系结构(例如IA-64)上，bitfield的操作在gcc生成的代码里不是用”8 bits指令“完成的，这样，操作full的时候，就有可能把lock字段读出再写回内存中。如果此时，另一个处理器正在操作这个spin lock，那么悲剧就可能发生了。Jan Kara得到的GCC童鞋们的反馈有些悲慛：C does not provide such guarantee, nor can you reliably lock different structure fields with different locks if they share naturally aligned word-size memory regions. The C++11 memory model would guarantee this, but that's not implemented nor do you build the kernel with a C++11 compiler. （C语言并不提供这种保证：如果锁与被保护的内存块处于同一个字对齐的范围内，锁的功能是不能保证的。C++11的内存模型能够提供这种保证，但GCC还没有实现这个特性）。看来，只有在GCC社区提供可能的解决方案之前，先workaround一下了。
+
+　　另外，x86_64上不存在这种问题，淡定淡定。
+
+==The zsmalloc allocator==
+　　http://lwn.net/Articles/477067/
+
+　　内核里的内存分配器有百花齐放的态势，不知道这算不算可喜可贺。memoryblock,zone/buddy,slab,vmalloc等各种分配器各有他们的用武之地。zsmalloc的场子在这里：slab处理较大（PAGE_SIZE/2）对象时内存的使用效率不够好，每个页面只能保存一个对象，而且它要求使用连续物理页面。这些缺点使得slab在内存紧张的条件下使用并不太理想，甚至完全不适用。zsmalloc使用一种新的”复合页面“保存对象，但有额外的要求：
+#不要求对象必须保存在物理连续的内存中。
+#在使用对象前，必须先显式的映射（mapping）之。
+#对象只能在原子上下文内访问。
+
+　　在内部zsmalloc使用了与slab类似的设计，只是粒度更大。根据对象的大小计算出一个内部碎片能够最小的”最优“页面数，但最大不超过16。然后这个”复合页面（称为zspage）“被链接到一起。还好，这个链接并不要求增加page结构的新成员。目前，zsmalloc的主要用户是zram和zcache。
+
+=其他有趣链接=
+#Booting an Intel Architecture System, Part I: Early Initialization http://drdobbs.com/parallel/232300699
+#Booting an Intel Architecture System, Part II: Advanced Initialization http://drdobbs.com/architecture-and-design/232400476
+#How Red Hat killed its core product—and became a billion-dollar business http://arstechnica.com/business/news/2012/02/how-red-hat-killed-its-core-productand-became-a-billion-dollar-business.ars
+#Restart pages 页面上的重启按钮可是能够点的哦？！试试吧，长长见识，或者也许能勾起些回忆 http://www.therestartpage.com/
+#Trusting the hardware too much 一个USB设备引发的血案 http://lwn.net/Articles/479653/
+#Preparing for user-space checkpoint/restore  http://lwn.net/Articles/478111/
+#Autosleep and wake locks 对Android手机如何自动进入休眠有兴趣？看看这个吧 http://lwn.net/Articles/479841/
+#Rethinking power-aware scheduling 通过避免在SMT处理器上避免竞争资源降低能耗　http://lwn.net/Articles/474915/
+#The future calculus of memory management 讲述”云计算“与内存管理之间故事 http://lwn.net/Articles/475681/
+#Oracle: Availability of Ksplice extended, Unbreakable Kernel beta releasedhttp://www.h-online.com/open/news/item/Oracle-Availability-of-Ksplice-extended-Unbreakable-Kernel-beta-released-1443567.html
+#Second beta of DTrace for Linux https://blogs.oracle.com/linux/entry/new_beta_release_of_dtrace
+#FreeBSD 9.0发布 http://www.freebsd.org/releases/9.0R/announce.html
+#Hadoop 1.0发布 http://www.h-online.com/open/news/item/Apache-Hadoop-reaches-its-1-0-milestone-1402382.html

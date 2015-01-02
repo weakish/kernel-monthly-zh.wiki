@@ -1,0 +1,344 @@
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.6.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.2.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-358.6.1 changelog|详细变更列表]]====
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.4.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.3.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-348.4.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.9发布
+
+==文件系统与存储==
+*引入dm-cache。device-mapper除了用于实现LVM，也可以单独使用。这个子系统最近引入了一个称为dm-cache的新cache target。它将某个存储设备作为另一个存储设备的缓存。例如使用SSD作为机械硬盘的缓存，从而加速读写性能。这个模块只提供了缓存机制，具体的缓存策略是由额外的“策略模块”管理，目前有两种策略模块：multiqueue和cleaner（详见cache target的文档）。dm-cache并入内核之后，可能意味着flashcache和bcache并入内核多了一层困难，虽然bcache的作者正在做尝试，并且也有一些进展：块子系统的维护者Jens Axboe已经在他的代码树中集成了bcache，并称计划在3.10中合并bcache，但flashcache就没有这么顺利了。
+*btrfs。
+#试验性支持RAID5/6。嵌入RAID特性可以让文件系统摆脱复杂的底层存储阵列细节，例如因为文件系统自己知道数据备份数据存放在哪里，它自己就可以在发生磁盘损坏时恢复数据。嵌入RAID也有助于提高了文件系统对数据错误的容忍度，例如可以使用校验和，甚至也可以在元数据和数据上分别使用不同的RAID模式。这层抽象也意味着无法使用mdadm工具，因而必须整体恢复存储卷，比较耗时。
+#改进fsync性能、解决碎片整理时共享块的空间浪费、send/receive中可以只有send元数据。
+*其他
+#解决3.0内核中引入的jbd2中的性能回退问题。
+#CIFS/NFS等支持user namespace，但XFS仍不支持。
+#fuse支持使用SGIO的Direct I/O（scatter-gather direct IO）和readdirplus API。
+#引入pstore文件系统：如果系统崩溃，可以在这个文件系统中保存诊断信息以备重启后调查问题。
+#使用cgroup controller+CFQ时，对普通磁盘读写的控制支持hierarchical control groups，但这个功能不包括I/O throttling支持。
+#降低stable pages的延迟。
+
+==基础架构==
+*节能。引入“lightweight suspend”机制，内核可以让所有硬件进入低能耗状态，但并不关闭它们，因此在节能的同时也可以做到快速恢复；还合并了Intel的PowerClamp“清热去火”驱动程序：它在deep C state中将处理器置于休眠状态。
+*调度。Ingo提交了一个补丁，将Tbench的一个测试场景的成绩从15MB/s加速到了252MB/s。在打开超线程支持时，如果可用的处理器数多于活动进程数，之前的内核会倾向于让进程在各个处理器间“游荡”，从而降低了CPU缓存的利用率。
+*虚拟化。合并VMware VMCI和VMCI sockets。KVM支持Cortex A15 ARM处理器。Xen支持CPU和内存的热插拔。
+*perf。集成可以测量NUMA 系统内存性能的工具。
+
+==网络子系统==
+*集成SO_REUSEPORT。允许多个进程在同一个端口上监听，这个功能可以很明显地提升短连接的性能和改进负载不均衡的现象，也可以规避epoll+accept导致的惊群现象。
+*netpoll支持IPv6。
+*连接跟踪模块支持“connection labels”。
+*在增加了一些驱动的同时也删除了不少，去掉至少包括3c501、3c505、3c507、Intel i825xx、parallel port-based drivers，没人用的WAN router子系统也被删掉了。
+
+==材料来源==
+*Kernelnewbies.org　http://kernelnewbies.org/Linux_3.9
+*LWN
+#https://lwn.net/Articles/539179/
+#https://lwn.net/Articles/539460/
+#https://lwn.net/Articles/540994/
+*H-online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-9-part-1-Filesystems-and-storage-1831197.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-9-Part-2-Infrastructure-1838358.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-9-Part-3-Drivers-and-networking-1842493.html
+#http://www.h-online.com/open/features/What-s-new-in-Linux-3-9-1845705.html
+*Phoronix.com
+
+=文章摘要=
+
+==Multipath TCP: an overview==
+*https://lwn.net/Articles/544399/
+
+我们知道IPv6到来的时候，主机的多地址（Multihome）将会变得越来越普及。即使是目前广泛使用的IPv4，Multihome host也越来越多了：从数据中心Fat-tree网络架构下的服务器，到具有Wifi/3G/Bluetooth多连接的智能手机。但传统的TCP并不能同时利用这些连接资源，因此要么使用２层的bond/trunk功能，要么只能建多条４层TCP连接，而MPTCP则可以为用户提供透明的多路径利用能力。
+
+MPTCP的工作方式与传统TCP非常相似：在三路握手时，双方交换MP_CAPABLE选项标明双方都支持MPTCP，之后双方都可以主动创建子连接（subflow），并且还会互换密钥，这是为了防止攻击者子连接注入攻击。新的子连接可以通过带有MP_JOIN标志的SYN报文建立，子连接也可以在任意时刻关闭。在双方有多个子连接时，发送者自行决定使用哪个子连接发送数据。在整个TCP连接上维护有“接收窗口”。每条子连接也与独立的TCP连接相似，有自己的序号，但整个TCP连接还有一个全局序号，新的TCP option（DSS，或者Data Sequence Signal）可以让双方将这两种序号保持同步。如果设计实现的完善，可以将这些细节完全对用户屏蔽掉。
+
+设计TCP的实用扩展，有一个巨大的挑战，那就是万恶的middle box，比如各种firewall，NAT box等。MPTCP的设计者可不是理论家，他们在设计了做了大量聪明的权衡，比如上面DSS，基于增量的序号映射，接口的抽象标识等。大家可以参考一下RFC6824，以及这砣论文：https://www.usenix.org/system/files/conference/nsdi12/nsdi12-final125.pdf
+
+MPTCP还比较年轻，但进展和表现还不错，比如在6个10Gb/s链路上，总的带宽达到了51.8Gb/s，让我们拭目以待吧。
+
+==Ext4 workshop 2013==
+*http://blog.donghao.org/2013/04/25/ext4_workshop_note/
+
+俺们组文卿大作，原文是中文嘀，所以……
+
+==LFCS: Preparing Linux for nonvolatile memory devices==
+*https://lwn.net/Articles/547903/
+
+存储工业的脚步正在逐渐迈向NVM（非易挥发性内存）设备。这种设备可以像内存那样以字节为单位寻址，内容却是非易失的，速度也与内存类似，但价格同样不便宜。目前它们也不可能到众"屌丝"的盘子里来，但Linux内核必须未雨绸缪。
+
+Ric Wheeler在2013 Linux Foundation Collaboration Summit上发起了一了关于NVM设备的讨论。早期的SSD与磁盘非常相似，性能也没有超过I/O栈的处理能力，但下一波的存储设备来势凶猛，它通常直接挂在PCIe总线下，目前的I/O栈在系统和存储设备之间堆积了大量代码，其中许多是为高延迟设备设计的，在新设备下Linux的I/O栈面临着相当的挑战。但是，Ric首先提供了一些目前可用的建议（厚道的人！）：
+#设置/sys/block/$DEV/queue/rotational为0；
+#在SSD上使用deadline调度器；
+#文件系统与底层存储设备块对齐，详见http://mkp.net/pubs/storage-topology.pdf
+
+Ric认为要最大化新设备的性能，需要设计新的编程模型（新API），但新设备可能到来得更快，因此需要先适配现有的API，这称为“crawl phase”：关键是需要提供一个可以高性能驱动程序和要做大量能够压榨目前I/O栈代价的优化工作。Ted Ts'o建议说使用新API时可以先让基础库走先，这样上层应用不需要重新编译就也能利用新API带来的好处了。dm-cache和bcache以及其他商业方案也是crawl phase的重要一步。第二步，Ric称为walk phase，需要修改现有文件系统。一个明显可能的优化是将文件系统日志、经常使用的元数据移动到快速设备上。并且需要重新设计现在需要各种barriers和flush操作的事务逻辑，btrfs是个不错的起点，但仍然需要大量工作。还需要设计一个字节级的I/O API，特别地，Ric指出我们需要仔细研究一下mmap()接口的扩展性，也许它还有救？！新API还需要考虑replications的问题。不管怎么说，应用开发者都需要重新学习字节级的新API了。“人间大炮”的最后一级准备是run phase，在文件系统和存储层之间设计一个新的API，然后就是Go Go Go了。可以预知，这三个步骤的过程恐怕会是非常痛苦的，需要花上一些时间做出艰难的转身。
+
+还有一些零星讨论：因为频繁写会缩短设备寿命，将NVM当作内存使用也许并不是个好主意；新API需要包括校验和功能，因为许多用户还没有准备好自己处理“内存错误”。
+
+==Avoiding game-score loss with per-process reclaim==
+*https://lwn.net/Articles/545668/
+
+内存资源是操作系统内核管理的最重要资源之一，不同的需求也有着不同的处理方式，例如，Android的low-memory killer在内存紧张时，将选择一个进程杀死掉，这是一种完全由内核控制的管理模型。Minchan Kim最近提交了一个补丁可以让用户进程参与到这个过程中。
+
+Android方法的问题是破坏用户体验，例如用户玩游戏正HIGH的时候，游戏进程被杀死掉了，“辛苦”赚来的高分就一去不还了。
+
+我们之前曾经介绍过Jon Stultz的volatile ranges补丁（见[[内核月报2012-11#Many_more_words_on_volatile_ranges|内核月报2012-11]]），Minchan补丁的工作方式与有些类似，也是用户进程驱动，由应用通知内核何时进行回收内存，回收哪些内存。应用与内核的接口非常简单，就是一个proc文件：/proc/$PID/reclaim，根用户或者进程的属主都可以写这个文件，回收分为可以有三类：
+#回收进程的所有文件页
+#回收进程的所有匿名页
+#回收进程的所有页
+显然，这里的回收并不会像low-memory killer那样丢失数据。
+
+用户驱动的内存回收机制可以做得更加智能，例如，可以做到倾向于回收那些属于背景进程的页面，甚至是它们最近访问过这些页面。也可能用户进程需要知道系统的整体内存压力情况，这时就需要类似于Anton Vorontsov提议的vmpressure_fd()API（见[[内核月报2012-11#vmpressure_fd.28.29|内核月报2012-11]]）了。
+
+==In-kernel memory compression==
+*https://lwn.net/Articles/545244/
+
+Amdahl定律告诉我们任何计算系统都一定存在着某个瓶颈，性能瓶颈正渐渐地从CPU向内存转移——如今低端系统里多核架构也越来越普及了。于是我们就有了一个直接想法，能不能提高内存中的有效数据量呢？也就是说利用富余的CPU时间压缩内存中的数据，即后文中说的提高数据“密度”。目前内核中合并了三种压缩方案：zram、zcache和zswap。初看上去可能觉得它们过于重复，有一个就足以，但其实它们有着显著差异和不同的目标用户，就像内核中有许多并存的文件系统一样。
+
+本文统称它们为zprojects，并试图对它们做一个横向比较。
+
+===Compression basics===
+
+明显地，压缩后数据是无法直接按字节偏移访问的，所以需要在使用前先解压缩。虽然理论上（解）压缩操作可以在任意长度的数据单元上完成，但这三种zprojects都是以一个物理页为压缩单元的。同时也有许多可选的压缩算法，出于权衡压缩率和压缩时间考虑，所有三种zprojects默认情况下都选择了LZO(1x)算法，同时也可以配置在其他压缩算法（有些架构可能提供硬件加速引擎，可以优化某些算法）。下文中，我们将压缩后的页面，称为zpage。我们可以用zpage的长度与压缩前的页面长度衡量压缩的效果：几乎所有情况下压缩率都小于１，但也有大于1的极端情况。粗略地讲，压缩率大约为0.5，低于这个值称为thin zpage，反之称为fat zpage。工作负载可能并不均衡，也许倾向于thin端（例如几乎都是数据全零页），或者倾向于fat端（物理页中是已经压缩过的JPEG）。好的方案应该可以同时处理好这两个极端情形。
+
+对于每种zproject，我们都可以分解成两个组件：
+*data source layer，负责提供进行压缩的页面。
+*data management layer，负责组织和存储zpages，进一步分为
+#metadata layer，负责组织zpages
+#zpage allocator layer，负责如何更好地利用现有内核内存管理机制优化存储zpages。
+
+===Data source layer===
+*Swap/anonymous pages as a data source。从工作原理上讲，所有zprojects都希望只压缩那些近期不再使用冷页面，而即将写入swap设备的页面就是不二之选了！zram利用现有的交换设备模型：用户使用mkswap和swapon工具显式地创建高优先级的zram交换设备，当交换子系统要写入匿名页面时，会通过块子系统将页面发向zram设备，从而进入zram驱动。所有发向zram设备的压缩页都以“交换设备号＋页面偏移”作为标识。之后，交换子系统也通过缺页异常通知zram驱动将保存的页面解压缩出来。其它二个zprojects：zcache和zswap使用内核的frontswap框架（自Linux 3.5引入），fontswap在架构上可以作为交换设备之前的缓存，交换设备的写入读取操作都先旁路到frontswap框架内。
+
+这两种设计有些微妙的副作用：
+#块子系统是设计成与定长块设备配合工作的，并且不能很好的处理块写入操作的失败。因此，对于fat zpage，zram只能将它们保存在内存中，从而抵消了节省空间的努力。而基于frontswap的zprojects更灵活，它们可以简单拒绝这种zpages，从而将这种页面直接写入交换设备。
+#zram需要用户空间作额外的交换配置，但这也意味着zram可以在没有物理交换设备的条件下工作，而zcache和zswap则需要有swap设备作后备。因此，我们认为zram更适合嵌入式环境，而其他zprojects则更适合传统的服务器和数据中心环境。
+#zcache和zswap都可以把数据写回到物理交换设备上，但zram不行。
+
+*Clean page cache pages as a data source。对于page cache中的clean pages（即内容与磁盘上拷贝完全相同的页面），内核提供了针对它们的cleancache框架，zcache便部分基于此框架。这个框架可以分流page cache的内容。同样地，回收页面时先压缩再保存起来，需要时再把数据解压缩出来。听上去与swap page的处理差不多，但复杂度体现在现代文件系统中标识页的方式更为复杂，例如，页标识可能包括文件系统标识、可见的inode编号、文件内的页偏移。这些组合起来就有240位长了。zcache被设计成需要处理各种文件系统页的zproject，不可避免地使其data management layer复杂化。更坏的是，cleancache有些钩子函数需要在关闭中断的时间点执行，这使得事情进一步复杂。另外，page cache甚至可能会swap page增长得更快，因此zcache内部也需要设置一个调节机构控制zpage的数量，但与swap page不同的是，clean page可以直接被丢弃不需要写磁盘。
+
+Zram可以将固定容量的内存文件系统（同时包括数据和元数据）完全压缩在内存里，但不能作为非内存文件系统的缓存使用。Zram更适合那些小型固定容量的文件系统，而装备了神器cleancache的zcache则可以在大型文件系统中施展拳脚。最后，因为zswap只关注于swap page，它与zcache简单得多。
+
+===The metadata layer===
+一旦页面压缩后保存在zproject中，就必须维护一系列元数据以便在需要时再查找到这些页面解压缩。这里面必须考虑到并发的因素，三种zprojects根据不同的动机使用了截然不同的数据结构：
+
+zram最简单，因为交换设备上的页面数量是有限，使用一个无符号的小整数标识交换设备，再加页偏移就足以标识页面了。zram直接使用顺序表查找，并发控制使用的是每个交换设备一个读写信号量（reader-writer semaphore）；zswap与之类似，在每个交换设备上设置了一棵红黑树，同步使用的是一把自旋锁。因为单个交换设备的操作是有严格并发限制的，这种简单设计不会成为性能瓶颈。
+
+Zcache因为需要处理swap page的file page，而后者有更广标识空间，这使得zcache要更加复杂：对于每个文件系统，zcache创建一个hash表，hash键为inode编号，每个hash值数据结构代表一个文件系统inode（这个数据结构里还包括一个radix tree，以文件内偏移为索引，这棵radix tree的叶子结点指向表示zpage的描述符数据结构）。并发控制通过在每个“hash值数据结构”上的自旋锁完成的。
+
+我们知道zcache和zswap是支持写回页面的，这要求它们内部必须维护某种写回顺序，例如LRU。Zswap还比较简单，它的写回是以存储数据（在内核分配页面失败时）的一种副作用解发的。而Zcache则实现了一个完全可以独立运行的shrinker例程，这意味着它必须处理更广泛的并发可能，尤其是在放弃一个页面时。
+
+Zram的一个有趣功能是它可以对零页去重，即对于内容全零的页面只保存一份。Zcache和zswap也应该增加这个功能，其他更复杂的去重功能很可能也有用，社区很欢迎这方面的补丁。
+
+===Zpage allocator layer===
+
+分配保存zpage所需的内存中遇到的挑战也非常值得一提：因为我们无法预知访问模式和压缩后的数据长度，所以必须控制好可能的碎片现象；其次，因为zpages的分配通常在高内存压力场景下，所以一个高效的内存分配器必须能够处理好频繁的分配失败并避免一次分配多个连续的物理页；最后，如果可能，还要求分配器能够支持按照某些顺序将写回页面到后端存储设备上。
+
+slab分配器并不能满足要求，它的分配失败率过高，内存浪费现象比较严重，导致数据密度降低。因此，另一个方案是使用buddy子系统，下述的方法都是基于alloc_page()接口的，直接分配单个页面：
+
+*为了提高密度，xvmalloc分配器使用了two-level sequential fit (TLSF)算法，在数据密度上，Xvmallocd在某些负载上数据密度可以做得不错，它也是zram和frontswap-zcache上第一个默认分配器。但对于fat zpage居多的工作负载，Xvmallocd的碎片非常严重，因此遭到废弃。
+
+*zbud是针对cleancache-zcache设计，它的初始版本更多关注于如何支持有效的写回页面，而不是最大化数据密度。在zbud中，每个物理页框最多只保存两个zpage，一个fat zpage，一个thin zpage。链入LRU链表的是这个“容器页框”，因此可以容易定位和释放zpage，缺点是在thin zpage较多的工作负载下，空间浪费比较严重。
+
+*Zsmalloc则试图统一这种分配器，它利用了kmalloc的概念但不会试图分配连续多个物理页，它的工作原理是将大小接近（一个size-class）的zpage保存在同一个page中，并且可以一个fat zpage分割保存在多个物理页面内。每种size-class的物理页总数由Zsmalloc分配器控制，以优化数据密度。但缺点也是比较明显，在有频繁写回的场合下，可能产生大量碎片。
+
+目前，zbud和zsmalloc都在继续发展中，分配器的选择需要依赖于使用模型和负载类型。
+
+===Status and conclusions===
+Zram、zcache和zswap以不同的方式推动着内核压缩内存技术的进展。Zram和zcache已经进入staging tree，但staging tree中的代码中有时也是“失落的世界”的代名词。Zswap试图以简化设计避免staging，但它依赖于已经在staging中的zsmalloc，并且目前功能也比较有限。
+
+无论怎么样，这些个zprojects都还必须是篇连载长篇小说。
+
+==The 2013 Linux Storage, Filesystem, and Memory Management Summit==
+*https://lwn.net/Articles/LSFMM2013/
+
+一年一度的LSF又来了，今年的地点是在4月18日、4月19日在旧金山，紧随LFCS（Linux Foundation Collaboration Summit）之后，大约有100名开发与会。下面咱们挑重要的介绍一下啦
+
+===Plenary sessions===
+====Lock scaling====
+Andi Kleen开炮说细粒度锁并不是总能提高系统的scalability，如果在一个小对象上的竞争非常激烈的话，竞争者的通信代价抵消掉了细粒度锁带来的优势——这是因为几乎所有锁都是基于原子操作的，原子操作的硬件实现有比较重的“通信代价”。使用细粒度锁时，每次进入临界区完成的工作又很有限，Andi指出一个典型例子：per-zone的LRU list lock。Ted Ts'o认为可以在临界区内多一些完成工作规避这个问题，但如何确定完成的工作量呢？太小了，没有效果；太大了，则有反作用，对系统延迟还有负面影响，这个值并不容易做到自动配置，这明显是与体系结构/微架构有关的，Dave Chinner更倾向于让开发者自己构造出更适合的并发结构。另一个建议是将有锁竞争的数据结构都传递到同一个NUMA结点上，但显然这个建议有些科幻色彩，目前还没有基本设施能支持这点。Andi之后列出了几个可能有问题的锁，但依赖于某个人的经验总是不靠谱的，我们还需要一个观察锁冲突的可用机制。
+====Page forking====
+Daniel Phillips在LSFMM介绍了一个他所创造的概念：page forking，这是为了解决stable page带来的延迟，在用户试图修改正在写回磁盘的页面时，使用Copy-On-Write策略，数据写入新的拷贝中，旧的拷贝在按原样写入磁盘。这个技术现在已经用于正在开发中的Tux3文件系统。Daniel介绍说，这个方法性能很好，不触发COW时代价几乎为零，并且实现难度不大。但要想把这个办法变成通用办法还是困难重重：
+#因为COW导致了相同位置一个页有两份拷贝，这破坏了目前的设计约定，副作用还不是很清楚；
+#对于那些已经映射到用户空间的页应该如何处理也是未决的课题；
+#有多引用计数的页面目前还不能用page forking处理；
+#Direct I/O可能会跳过page forking；writeback机制，尤其是fsync()系统调用应该如何工作也是一个重要的未决点：fsync()需要使用在page cache（radix tree）的标志标识页是否已经写入到磁盘中，如果提前清掉这个标志，会对writeback逻辑有不小的影响；
+#如果新拷贝与旧拷贝同时存在于I/O队列中，新拷贝可能因为底层的I/O调度先写入磁盘，从而被旧拷贝覆盖掉。
+总得说来，这个方法如果想成为通用手段，还是很有挑战的。
+====The shrinker API====
+目前的slab shinkrer有一系列缺陷，例如，目前内存压力是在zone/NUMA node这一级计算的，但shrinker的回收动作则在系统全局范围内进行，因此那些没有出现内存紧张的NUMA nofe会受到牵连。更重要的是，对shinker语义大家还理解得不尽相同，有些偏差大得可怕。Dave Chinner重新设计一个基于per-NUMA-node LRU list的shrinker，从而统一了目前混乱的shrinker list局面，它的语义也更加明确，避免具体shrinker实现者的语义困惑。
+
+Glauber赞成地说，他可以在memcg里使用这种机制以完善内存回收逻辑。Mel Gorman也持积极态度。作为Johannes Weiner问题的回复，Dave说之所以没有设计成per-zone的，是因为那样只是增加了LRU list的数量，但没有明显的的好处。其实无论是内核还是用户空间，除了shrinker接口，我们还需要个能够通知"内存压力事件"的通知机制。
+
+这个功能反馈不错，就等邮件列表中的补丁和Review了。
+====A storage technology update====
+这个讨论介绍一些存储工具的新技术：
+#新的存储设备已经可以使总线带宽饱和，因为下一步可能需要内核支持Non-uniform I/O Access，听上去很像Non-uniform Memory Access，哈？
+#SCSI标准有一套新的精简SCSI命令集SBC-4，它去掉了很多边角情况的处理，我们需要需要一套精简的SCSI驱动程序才能发挥这个特性的优势，否则，只是在现有的SCSI层又多了些if语句而已，nothing changed。
+#SCSI命令集增加了新命令WRITE ATOMIC（写操作要么全完成，要么全没效果），这可以简化文件系统的日志写入操作，并且这个命令是支持Scatter/gather写的，即一次可以写入不连续的物理页。
+#SCSI DIF（data-integrity mechanism），可以使用不同的CRC算法，支持在CRC中加入逻辑块号以杜绝块别名问题（block alias）
+#SMR（shingled magnetic recording），一种高密度磁盘技术，这种磁盘不能只写一个磁道，写操作会同时影响“邻居”磁道。现在的问题是这种机制到底会有多少细节会暴露给操作系统呢？又或者，作为SSD之前的一种过渡，有必要加入到内核中么？
+#最后Fusion IO的Jens Axboe介绍了一下它的I/O多队列补丁的状态：稳定可用但还不太成熟：补丁对I/O栈的修改比较大（一共有72个补丁），有些修改也还比较随便，另外也要求修改驱动程序（不再使用make_request()机制）。这套补丁还没有发到邮件列表中，但已经可以在linux-block.git中得到了。Jens说这个补丁离合并到upstream还需要些时间，需要些代码清理和完善工作。
+
+===MM-only sessions===
+====Problems with mmap_sem====
+问题源于加锁的顺序：Linux进程的内存地址空间结构(mm_struct)由一个读写信号量mmap_sem保证一致性，在正常读写路径上，进程会拿到文件系统相关的锁再持有mmap_sem，但在处理缺页异常时加锁的顺序是相反的。多数情况下，这种死锁情形是在文件系统内用临时方案规避的，但这种方法越来越难维护了。例如，保护inode结构的i_mutex反转问题更麻烦，虽然现在在缺页异常时换用其它锁规避开了问题，但并不优雅。
+
+有人提议有细粒度range locks，但其实mmap_sem在文件系统的处理逻辑内并不是必须持有的，是不是可以在进入文件系统代码前释放掉它呢？可以的，并且内核里这样的直接调用点并不多，但处理get_user_pages()调用（它会间接进入文件系统代码）有些麻烦，它大约有50处，这是个麻烦，需要一一判断，用不需要mmap_sem的get_user_pages_fast()替换掉。另一个方法用序号跟踪地址空间的变化，每次访问前都检查这个序号是否发生了变化。这个方法的挑战在于需要在执行文件系统代码的同时保持VMA与文件结构的一致性，例如VMA也可能在中途发生变化，因此也需要监视VMA的变化。另外，可能也需要体系结构代码上的变化，例如，在缺页异常时可能因为序号发生变化需要从头重新执行缺页异常处理例程，但不是所有体系结构的代码里都有这个重试逻辑。更坏的情形是在处理缺页异常时该VMA的映射被撤消了，虽然根据整个地址空间上的序号安全地发现这种情况，但整个地址空间的序号变化也可能是无关变化的导致的，从而拖慢了缺页异常。
+
+====In-kernel compression====
+这段文字假定你已经阅读前面的“[[内核月报2013-04#In-kernel_memory_compression|In-kernel memory compression]]”。
+
+大家首先就需要一个新的内存分配器达到了一致，目前的slab分配器无法适应事先不能预知长度的数据分配需求，但使用哪种分配器仍然没有得到一致意见，例如，Hugh Dickins抱怨了zbud的奇葩设计限制，而Mel Gorman则质疑zsmalloc以后可能是个麻烦的bug制造者并且内存管理行为怪异，他觉得这里需要一个模块化接口，然后大家各取所需。
+
+然后就是继续炮轰zcache：NB的功能 v.s. 复杂的设计。Mel Gorman说动了大家：如果更简单的zswap不能证明其价值，那么zcache也没有生存的必要了，所以现在还是全力集中在zswap上更现实些。在讨论了一下其他细节之后，大家一致认可先合并zswap，但Mel Gorman坚持说需要先有一个模块化的内存分配器接口。
+
+====Various short topics====
+只挑两个最有意思的：
+*tmpfs and cpusets
+如果在最新内核中这样使用tmpfs：bind=relative，试图在相对于当前NUMA结点的NUMA结点和执行内存分配（亲，找下MPOL_F_RELATIVE_NODES的文档，就明白这里的“相对于”是神马意识了）可能会使内核崩溃。Andi回应说这是个已经问题：memory policies与cpuset、memory hotplug不能很好的配合，一个临时的办法是拒绝这种配置。但根本问题也还是没有可行的解决方案，唉。
+
+*Page cache reclaim with changing workloads
+
+Johannes Weiner多次发现当工作负载变化时，在active list中的页面其实并不热，而inactive list的热页则可能会被回收掉。Johannes的解决方案是重新启用一个以前没有并入内核的旧补丁，在pagein一个页时如果发现它的refault distance小于active list的长度就认为这个链表太长，收缩其一个页。而pagein进来的新页会放在inactive list中，与其他页竞争再次进入active list的机会。
+
+====Writeback latency====
+
+点子还不少：
+
+#Mel Gorman指出在直接回收路径上分配页的延迟有时比预期高很多，原因还不太清楚，因为问题出现时page cache里还有很多可以直接复用的clean page，这里需要有人花些功夫调查一下。
+#THP问题，分配huge page可能需要执行compaction操作——将其他页移走以腾出构造出huge page的空间。这个操作可能使分配页的时间多一倍。一个可能的方案是这时不再分配huge page，但Andi Kleen认为这没有解决问题，“早晨三个枣，晚上一个枣”和“早晨一个枣，晚上三个枣”没有区别。Mel则倾向于让compaction更快些，但还没有具体想法。
+#大家认为最重要的是，目前内存管理系统有一个不好的倾向，会回收掉文件系统使用的bitmap，这可都是些常用的数据。建议解决方法是把用mark_page_accessed()把它们放到active list中。
+#需要避免刷新单个页面时的频繁IPI，某种程度的batch操作可以缓解这个问题。
+#有些开发者认为直接回收路径上不应该调用shrinker接口，Glauber Costa声称这些调用几乎都没有用处却增加了运行时间，他认为只在某种slab对象紧缺时再调用对应的shrinker就好了。Dave Chinner担心在slab内部调用shrinker可能会用死锁的可能，Mel则担心这种回收行为会导致内存使用上的不均衡。
+#如果内存分配请求是使用GFP_NOFS标志的，目前也没有激活shrinker，但这可能把累积的大量回收任务推迟到一个倒霉进程上，从而导致它的延迟暴涨。
+
+然后，开发者就问题的重要程度排了个档期，靠谱。
+
+====Toward better swapping====
+
+大家先是就Huadong Liu遇到的困难分析了一下，最终将焦点放在了内存管理机制（交换）如何更好地利用高速设备。如果我们知道其中一个交换设备是高速设备，自然应该优先选择使用它了。但有一个麻烦，我们需要在决定写入交换页面前最后一刻再确定具体的存储位置，这样我们才有足够的灵活性。Mel Gorman有些担心这种策略可能让内存管理系统的行为变得难为预测，Andi Kleen则建议可以使用huge page，这样一次可以完成更多的I/O，RvR有些担心huge page方案的I/O带宽消耗，但Andi回应说对于I/O来说带宽往往不是瓶颈，IOPS更敏感一些。
+
+延迟确定交换位置的方案听上去得到了大家的认可，我们不久应该就可以在邮件列表上见到补丁了。
+
+====Soft reclaim====
+Michal Hocko介绍了他在memcg引入soft limit的补丁，他的补丁分为两个部分：
+
+第一部分比较简单：当内存紧张时，内核首先找到那些内存使用量超过soft limit的memcg从中回收内存，如果这些回收不能缓解内存压力，就开始第二次扫描，试图在所有memcg中回收内存。
+
+第二个部分大家讨论得比较多：Michal将零soft limit看作是无限，换个角度，也可以看成是用户不关心这些组的内存使用量，所以只要内存紧张就会试图从这种组中回收内存。争论的最大焦点在于，Michal的补丁在回收一个超过soft limit的组时也会从其子组中回收内存，即使子组的内存使用还没有超过soft limit。这个策略可能把那些“捣乱memcg”的“好人memcg兄弟”牵连进来；同时也与soft limit的语义相悖——soft limit是设计成memcg所承诺的最少可用内存使用量。但Michal的观点不太一样，他将父组的soft limit看作是一道门限，控制所有子memcg的内存限制。
+
+大家还是很认可Michal的工作，但对于如何处理soft limit还有达到一致的意见，之后邮件列表上还在继续相关的讨论：http://thread.gmane.org/gmane.linux.kernel.cgroups/6887
+
+===Filesystem and Storage sessions===
+====Storage data integrity====
+SCSI新近提供了data integrity field (DIF)功能，在CRC中包括了32位的块号信号从而可以检测错误位置上的写操作，而Petersen发起的data integrity extensions (DIX)更是可以基于SGIO做CRC校验。问题是内核需要如何为这些功能设计API呢？
+
+一种方法是在kernel asynchronous I/O (KAIO)接口中增加些保存“保护信息”字段，或者借鉴Windows的技巧——使用数据结构的版本号和长度信息，由内核解析扩展结构。另一个点子是扩展Joel Becker的batched I/O接口： sys_dio，这个接口提供附加保护信息的扩展性，并且也很好的支持纯异步的Direct I/O。无论是哪种API，上层应用都可以自行选择是底层系统计算CRC，还是自己计算CRC。
+
+最后，存储和文件系统开发者同意继续这方面的开发计划，开干吧。
+
+====I/O hints====
+SCSI T10 委员会正在研究在T10 SCSI block command (SBC)标准中增加I/O hints的支持，Petersen过来在LSF上寻求文件系统开发者们的反馈：到底需要什么样的hints？
+
+Petersen首先列举了目前Linux、NFS、Windows已经实现的和T10 SBC已经提议的hints。Petersen介绍的使用场景有某个著名数据库会进行大量随机I/O，最好可以在不缓存数据的场景下将其转为顺序I/O；btrfs的去重和压缩机制也可能用到这些机制。但Petersen列出的hints有些受到了质疑，例如NFS中的SEQUENTIAL_BACKWARDS，Ric Wheeler怀疑是否有应用有这种访问模式——据说某些未名数据库便是如此。Ted Ts'o问道什么程度的顺序访问才叫顺序，什么样的频繁访问才叫频繁？以及T10中的READ/WRITE RANDOMNESS是如何评估“随机”的？Petersen回应是使用两个字节表示在一个LBA范围内随机读写的程度。
+
+Dave Chinner有些怀疑这些机制是不是能带来的额外的收益，因为目前已经有文件系统级的fadvise()了。Boaz Harrosh说如果再暴露底层存储的hints，从软件栈上来讲比较混乱，再有，因为不同厂商可能采取不同的策略，应用开发者可能会体验到相同hints有不同效果，从而鼓励开发者做针对特定厂商的专门优化。Ts'o觉得hints其实加重了文件系统开发者的负担，而且如今的存储设备越来越多样，T10 stack也越来越抽象，文件系统开发者很难知道底层存储的具体行为。Roland Dreier认为这种hints更适用于传统的旋转介质设备。
+
+====Copy offload====
+Copy offload是一种由存储设备自己复制数据不需要CPU干预的加速功能，作为存储小白的我，赶脚这东东就是存储设备间的DMA。在拷贝一些大文件时非常有用，例如虚拟机镜像文件。
+
+Brown说他们希望有一个尽可能的简洁的copy offload API，简单直接地将这个功能注入到块层里，但需要是异步的（话说，异步模型存在“简洁”的可能么？）。这意味着需要一个新的系统调用，它会返回一个cookie，之后应用使用这个cookie标识该操作并可以阻塞在这个操作上。目前已经有两个操作系统厂商已经支持这个功能了：VMWare使用"EXTENDED COPY" SCSI 命令；Windows 2012则使用其ODX (Offloaded Data Transfer)功能中的特殊SCSI命令集。
+
+但还有一些基本问题没有解答：例如如果复制过去的文件已经存在了，应该怎么办？Joel Becker觉得如果执行很长了时间再返回EEXIST错误很不合理。
+
+这个讨论没有明确结论。
+
+====O_DIRECT====
+Bacik告诉大家在Direct I/O上做了些"hacks on hacks"以避免它成为Btrfs性能瓶颈，他在想是不是这些修改可以替换掉现有Direct I/O机制。但问题在于没有开发者愿意碰旧文件系统（ext3等），不过Ted Ts、Dave Chinner说他们会在ext4、XFS中跟进这个变化。无论如何，旧的Direct I/O还会存在下去。
+
+Direct I/O目前状态是“works, but I can't debug it”。
+
+====Reducing io_submit() latency====
+AIO延迟讨论再起硝烟。
+
+Jain首先假想了一个“很傻很天真”的方案，使用workqueue规避AIO中的休眠问题。这个方法在现代flash设备上工作得不好，而且它也不利于使用cgroup，之后Jain还列举了文件系统级方案，syslets，fibrils等，他不理解为什么社区当时没有接受fibrils。
+
+Zach Brown说这个问题是没有快餐方案也不存在“workqueue魔术”，在单独任何一点上尝试解决问题都会带来痛苦的副作用。进一步地，数年以来（至少５年以上）开发者从来没有就这一点达成一致过。这个问题涉及领域之宽，以至于数年来很多开发者曾经试图伸手，但最后都以"decided to hack it"结束。但Brown指出，至少文件系统层的方案是可以工作的，例如ext4可以将块分配用的数据结构驻留在内存里从而规避了休眠，Ts'o说这个方案的确可以避免分配块时的休眠，但仍然躲不开kmalloc()的休眠，虽然这不是什么大问题。David Howells也说他正在尝试着把Linux I/O子系统改造成基于事件的框架，文件系统I/O会分割到几个独立的状态机，这会使AIO更简单，也就摆脱“半异步”现状了，这需要一些工作量，他希望有人可以合作折腾这个事情。
+
+Dave Chinner收回话题说，如果出现块分配时的阻塞，那几乎就是不可能解决的问题，这里面牵扯的细节太复杂了，涉及到I/O栈的多个层次，回滚事务还需要持有额外的锁。这些与具体文件系统的复杂交互，可能会衍生出数以十计的解决方案。Jain仍然觉得fibrils就不错，但Brown说它只是转驾了问题——让多个线程共享一个任务结构过于危险，并发控制和长期维护上的代价可能会都非常高。
+
+回到原点，Jan Kara指出这个需求多数源于数据库厂商，他们报怨AIO的延迟问题。Brown指出如果我们可以像writev()那样让AIO一次完成多个不连续字节范围的I/O，也许就足够了，好吧，似乎又是一次以“decided to hack it”为结束的讨论。
+
+关于这个话题，还有篇中文blog不错：http://www.wzxue.com/linux-kernel-aio%E8%BF%99%E4%B8%AA%E5%A5%87%E8%91%A9/
+
+===Filesystem-only sessions===
+====NFS status====
+客户端的NFS 4.1在修复了一些边角里的bug之后，已经进入稳定阶段，现在开始进入4.2的开发。4.2的一个重要功能就是copy offload，Jeremy Allison注意到Samba已经使用Btrfs ioctl()实现了copy offload，如果顺利copy offload会在半年之内合并进来。4.2另一个功能是所谓的“labeled NFS：即在NFS中增加SELinux的强制访问控制支持，这主要用于虚拟化环境下，Myklebust希望这个功能可以合并到3.10内核中。最后一个有用的新功能是性能监测工具，可以让NFS的性能数据更好的可视化。
+
+服务器这一端，4.0已经成为过去，除了parallel NFS，4.1还包括了许多对用户透明的新功能。NFS工作组正致力制定4.2规范，功能会包括copy offload、labeled NFS、空洞监测和回收，以及 "非fallocate()兼容的空间预留功能”，所有这些功能在4.2中都是可选性质的。4.1已经成为3.9内核的默认NFS版本。Fields说4.2会从labeled NFS之类的功能开始搞起，同时也会尝试着让VFS支持elegations（见http://docs.oracle.com/cd/E19253-01/816-4555/rfsrefer-140/index.html），但这点有一些性能上的困难。
+
+====Btrfs status====
+这一年btrfs成长迅速，一年的时间共吸纳了800个changeset，相对而言ext4只有250个，而且目前仍然大量功能在紧张开发过程中，如subvolume quota groups等。
+
+性能上，在传统旋转介质磁盘上Btrfs与Ext4大致相当，是XFS的2倍。但在Fusion-io设备上非常差，原因上fsync()的工作方式——"写-等-写-等"，希望可以用SCSI T10的atomic write操作缓解这个问题，Direct I/O也给btrfs带来了不小的困扰。整个文件系统都在快速演进过程中，难免会出现些局部问题，但另一方面，send/receive、碎片整理都工作得不错，extended inode references (IREF)问题得以解决，硬链接数量限制也去掉了。集成了RAID 5/6，虽然现在还做不到掉电安全，但修复马上就会有了。修复坏盘的代码也变得更整洁更迅速。对管理员也更友好。fsck工具也火热出炉了——可以修复文件系统，检查检验和等等。还有个可以创建btrfs分区镜像的btrfs-image工具。
+
+虽然目前已经有解决思路，但Btrfs的运行时空间不足仍然是个大麻烦。基本上，文件系统并不能预知元数据会占多少空间，所以总是高估这部分花销。修复办法是在任何可能发生溢出的日志里使用特殊的chunk（The fix will be a special "chunk" in the log where any overflow goes）。“在线数据去重”已经经过了多轮review，可能会进入到3.11内核，但不会成为默认功能，因为打开这个功能需要修改磁盘上的数据格式。“离线数据去重”是在用户空间完成的。
+
+btrfs的新版本马上就会发布了，希望这个版本会更加稳定，同时还配有btrfsprogs工具。Bacik介绍说，他以前只疲于修复bug，但现在已经开始有精力开发新功能了，可见btrfs正在从青春期向成年过渡。目前，除了要修改少量错误，还需要有极端情况下可以处理故障的用户空间工具，而ENOSPC问题有望在几个月之内就得到修复。
+
+预计在今年年底或者明年年初的时候，btrfs就可以稳定到可以作为发行版的默认文件系统了，之后，性能就会成为主要的工作内容了。
+
+====Range locking====
+Jan Kara介绍他在range locking上的工作，使用这个机制可以单独锁定文件中的某些页面，而不是像以前那样访问一个页也需要锁定整个文件。目前，有多种同步设施保护page cache的并发访问，但仍然有些操作可能出现races。Range locking有许多优点，例如，解决回收文件空洞时可能导致的文件系统损坏（如果在回收空洞时发生缺页异常就会出现与mmap()发生race），在截断page cache时（例如用于direct I/O）也需要这个机制，range lock可以防止其他进程同时创建这些页面。
+
+使用这个机制的文件系统可以去掉i_mutex（inode mutex）。这个补丁只有大约２００行，Kara介绍说，并不复杂，只使用了一对mutex，看不上去还不错，测试吧，没说的。
+
+===Storage-only sessions===
+====Reducing SCSI latency====
+开始Bart van Assche怀疑SCSI层的队列长度设计是个性能瓶颈，但James Bottomley反对说减少锁才是更重要的，但使用per-LUN(per-device) queue恐怕不是个明智的方案，因为LUN号有64位，这样就需要维护大量潜在队列，而Jens Axboe设计的per-CPU queue则是更好的方案。Jens进一步指出，即使是目前的单队列方案，也还有不少可以改进的空间，例如现在可以通过对不同的I/O请求打标记，从而允许多队列硬件以更高并发度工作，这些标记不需要太多空间，因为几乎没有硬件有多于256个队列的。最后，Bart又问道SCSI层是否应该修改到“make_request_fn()驱动”呢？这种驱动会跳过大部分块I/O层抽象，听上去是个缩短I/O栈高度的想法，但Jens认为事情恐怕没有预想得那么好，SCSI层还是需要做现在块I/O层需要完成的工作，不可避免地会有重复代码。
+
+I/O设备速度越来越快，总线速度已经可能成为性能瓶颈，因此，Non-uniform I/O Access（类似于NUMA）的特征要求内核最好能把I/O请求都保持在同一个NUMA结点上处理。但困难在于目前的调度子系统还完全没有考虑“I/O topology"，一个临时解决方案就是设置任务的CPU亲和性，擦，这个地球人都知道吧？！
+
+===Others===
+这里列举了我跳过的LSF-MM讨论，有兴趣同学自行参考吧：
+*FUSE and cloud storage https://lwn.net/Articles/548102/
+*Improving the out-of-memory killer http://lwn.net/Articles/548180/
+*Error returns http://lwn.net/Articles/548353/
+*Storage management http://lwn.net/Articles/548349/
+*User space NFS and CIFS servers http://lwn.net/Articles/548938/
+*FedFS http://lwn.net/Articles/548940/
+*SCSI testing  http://lwn.net/Articles/548510/
+*Error handling and firmware updates http://lwn.net/Articles/548500/
+*Unit attentions and thin provisioning thresholds http://lwn.net/Articles/548295/
+*Caching — dm-cache and bcache http://lwn.net/Articles/548348/
+
+=其他有趣材料=
+*一个使用SO_MARK的例子　http://www.linuxeden.com/html/netadmin/20130402/137759.html
+*LSF-MM Volatile Ranges Discussion 
+#http://lwn.net/Articles/548111/
+#http://lwn.net/Articles/548151/
+*Re-checking the ReactOS project - a large report http://www.viva64.com/en/b/0192/
+*OpenBSD 5.3 released http://openbsd.org/53.html
+*PKSM: A New Data De-Duplication Method For Linux http://www.phoronix.com/scan.php?page=news_item&px=MTM0OTQ
+*Tuning Btrfs vs. F2FS, EXT4, XFS File-Systems http://www.phoronix.com/scan.php?page=news_item&px=MTM1MTE
+*Benchmarks Of The New ZFS On Linux: EXT4 Wins http://www.phoronix.com/scan.php?page=news_item&px=MTM1NTA
+*A look at C++14: Papers Part I http://www.meetingcpp.com/index.php/br/items/a-look-at-cpp14-papers-part-1.html

@@ -1,0 +1,147 @@
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.18.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.14.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-358.18.1 changelog|详细变更列表]]====
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.16.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.12.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-348.16.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.11-rc7，3.11于9月初已经发布发，我们下次再介绍它。
+==文章来源==
+*LWN
+**The 3.11 merge window opens https://lwn.net/Articles/557314/
+**3.11 merge window part 2 https://lwn.net/Articles/558126/
+**The 3.11 merge window closes https://lwn.net/Articles/558940/
+*其它
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwODk
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwMTU
+**http://www.linuxjournal.com/content/linux-kernel-news-june-2013
+**http://www.zdnet.com/linux-3-11-linux-for-workgroups-7000018091/
+*Heise online
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-1-Dateisysteme-Storage-1930673.html
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-2-Infrastruktur-1937862.html
+**http://www.heise.de/open/artikel/Kernel-Log-Was-3-11-bringt-3-Treiber-und-Netzwerk-1941476.html
+
+=文章摘要=
+==I/O Hook==
+*https://lwn.net/Articles/561359/
+
+编写设备驱动是一个痛苦过程——硬件行为与文档总会有偏离。有些时候驱动开发者甚至得在没有硬件的条件下编写驱动程序，这时就需要一套像QEMU的模拟器。在简单情况下，但其实通过“接管”少量寄存器的读写操作就足够使驱动程序开发了，这就是Rui Wang最近提交的I/O hook补丁的功能。
+
+为了降低I/O hook对性能的全局影响，I/O hook使用了static key机制（即以前的jump label）。这样，在关闭这个功能时I/O hook功能就是完全被屏蔽掉的（只是多了一条jmp或者NOP指令）。I/O hook的内核接口很简单：
+<pre>
+    void hook_add_ovrd(int spaceid, u64 address, u64 value, u64 mask,
+		       u32 length, u8 attrib);
+//spaceid：OVRD_SPACE_MEM（I/O memory）
+//               OVRD_SPACE_IO （I/O port）
+//               OVRD_SPACE_PCICONF （PCI配置空间）
+// address, mask, length，指定被hook的地址范围，
+// value, hook地址范围的初始值。
+// mask, hook地址范围的掩码，这样就可以支持bit级操作了。
+// attrib，表示hook行为：
+//         OVRD_RW 正常的寄存器读写
+//         OVRD_RO 只读
+//         OVRD_RC 读后寄存器需要清零
+//         OVRD_WC 写后寄存器需要清零
+</pre>
+
+内核API包括两个参数：hook_start_ovrd() 和 hook_stop_ovrd()分别用于打开和关闭这个功能。这个补丁目前是设计成模拟少量的地址范围的，地址范围内部用单链表组织，所以必要不能同时处理太多设备。虽然这两个内核API可能有用，但更通用的使用办法可能是使用I/O hook的debugfs接口，debugfs的接口还可以支持中断模拟。
+
+当然，这个功能只能用于模拟一些很简单的设备，对于有很多寄存器或者设备操作会影响寄存器内容的设备是无法用I/O hook模拟的。虽然可以用更复杂的用户空间机制模拟出这些行为，但这就不如直接在QEMU里增加一个虚拟设备了。这个功能的一个潜在用途是测试设备的hotplug功能：典型情况下，hotplug事件只需要伪造几个寄存器内容和一个中断就可以骗过驱动程序了；另一个用途是错误注入，用于测试大量的错误处理路径。I/O hook很好地填补了这些空白，只不过经验表明只有很少开发者会使用错误注入机制，但是用了都说好：）
+
+==A survey of memory management patches==
+*https://lwn.net/Articles/562211/
+本文总结了邮件列表上最近几个热门MM主题：
+===MADV_WILLWRITE===
+
+一般来说，开发者都期望数据可以尽快回写到后端存储上，不过这个操作一般都是由内核在背景完成，通常也完成得不错。但是（我特别喜欢这个词，有“但是”必有故事），Andy Lutomirski发现背景写的效果有时不尽如人意，尤其是如果当一块内存之前没有被写过（甚至即使是调用过fallocate()扩展过文件长度），页面上的第一次写回操作可能会非常慢，这是因为文件系统需要先分配磁盘块，再将块标记为已初始化，才能正式开始写入数据。如果应用需要写入数个GB的数据，性能下降就很明显了。
+
+当然一种workaround方案是在应用执行对时间敏感的功能之前，先在这个磁盘块写入“初始化数据”，这会强迫内核先分配磁盘块。这种方法是可以工作，但会在磁盘上写入大量没有用的数据。有没有更聪明的办法呢？Andy的答案是为madvise()系统调用增加一个新操作MADV_WILLWRITE，在内核里为vm_operations_struct增加一个操作：
+<pre>
+    long (*willwrite)(struct vm_area_struct *vma, unsigned long start, 
+		      unsigned long end);
+</pre>
+目前只有ext4文件系统可以支持这个操作，它会为即将开始的写操作预留磁盘块。Andy留意到，这个准备操作会涉及到大量动作，包括对私有映射的写时复制，分配物理内存等等。目前为止，这个补丁还处于概念验证阶段和RFC中。
+
+===Controlling transparent huge pages===
+只要有可能，THP都会启用huge page提高性能，这个过程对于用户进程是透明的。多数情况下效果是正面的但有时也会拖慢性能。这个功能可以被整个关闭，但如果系统中有些进程可以从THP受益，有些进程又是受害者怎么办？Alex Thorlton引入了prctl()系统调用上的新操作：PR_SET_THP_DISABLED，这会设置task_struct结构上的一个标志，控制内存管理系统是否为这个进程执行THP。
+
+===Transparent huge page cache===
+目前为止，THP还只能在匿名内存上工作，page cache上是没有THP功能的。Kirill A. Shutemov试图解决这个问题，最新的补丁集有23个补丁之多，那是相当的复杂。即使如此，Kirill的补丁还是有许多功能限制：还不能将连续的小页面组合成大内存页；也不处理缺页异常（即不能在内存映射文件上工作）；只能与ramfs文件系统配合工作。但不管怎么说，这个补丁是概念证明的一个很好的起点，实现这个功能并不需要很多特定文件系统功能的介入。遗憾的是，现在还没有一个完整性能测试结果，拭目以待吧。
+
+想起来ISCA2013有一篇关于Big Memory Servers的论文，如果Huge Page不能解决问题，也许“分段管理”方式要逆袭了。
+===Reliable out-of-memory handling===
+在[[内核月报2013-06#Toward_reliable_user-space_OOM_handling|内核月报2013-06]]提到过，用户空间处理OOM有不少可靠性陷阱。Johannes Weiner给出一些解决方案，他们补丁有两个重要修改：
+#如果是执行系统调用分配内存时出现了OOM，就不再调用OOM killer了，而是直接返回-ENOMEM。这可能导致系统调用更频繁的错误退出，但其实对用户空间并无影响，因为用户空间应该有错误检查了。不过，我个人觉得还是要小心些，原来并不是所有系统调用都能返回-ENOMEM的，现在几乎所有系统调用都会返回了。
+#处理缺页异常中的OOM时代码行为有些变化：内核不再等待OOM killer完成而是先退出缺页处理逻辑，这会释放掉所有相关的锁，从而避免了以前讨论中提到的死锁现象。一旦OOM killer完成操作，会再次触发缺页异常。
+
+===Logging drop_caches===
+
+许多系统管理员都知道使用/proc/sys/vm/drop_caches可以把page cache写到磁盘上，但无脑地或者意外执行这个操作对性能的损伤也是大大嘀。Dave Hansen就怒了，“爷我碰到N多次，有哥没事就drop cache，我查了半天，原来是这个事儿”，所以他加了个补丁，只要有人drop cache就在内核日志记下是谁干的。但社区还有些疑议，即使合并恐怕也只是一个option，不会是强制的，还得继续掰扯掰扯。
+
+==Optimizing preemption==
+*https://lwn.net/Articles/563185/
+
+内核的基础操作每秒会被调用数千次，通常它们的性能已经被压榨得很好了，但随着代码的修改还是会引入些新的性能开销，而这些损失一般也只有在开发者仔细调查某个子系统时才能察觉到。最近关于内核抢占的优化就是一例：
+
+===User-space access and voluntary preemption===
+
+事情源自Andi Kleen决定对用户空间数据访问系列例程做些优化，他在结果补丁中讲到，这些功能已经在x86系统上优化得很好了，但它们调用的might_sleep()和might_fault()拖累了性能。开始时，这些函数只用于调试目的，所以在“生产内核”配置上它们不会生成实际代码。但自2004年之后，内核核心系统的开发者开始着手做低延迟优化，其中一个优化点就是如果有高优先级进程需要处理器，内核代码也可以被抢占。但内核代码并不是处处都是抢占安全的，于是Ingo Molnar和Arjan van de Ven提出，调用了might_sleep()的地方其实就是抢占安全的，因为这些调用点都是“可休眠”的，基于这些观察最后形成了主动抢占（voluntary preemption）功能，它为内核增加了一个受限的内核抢占模式，并且一直使用到现在。
+
+Andi Kleen注意到，这个设计的问题是might_sleep()和might_fault()的功能已经深入到调度系统里，所以一定会生成代码，据测试，Andi说它们会使每次系统调用时间增加2.5µs。Andi的补丁包括一些小优化：某些函数（例如， might_sleep()所调用的should_resched()被标记为__always_inline以去掉函数调用开销；增加一个新函数might_fault_debug_only()实现了might_fault()的最初动机，等等。Linus并没有提出什么异议，但他还是抛出了一些疑问，其中一个观点：主动抢占的设计动机是可以在内核线程执行有昂贵开销的操作可以被切换出去，而copy_from_user()这些函数的开销并不大：如果复制成功性能也很快，如果发生缺页异常，那么抢占也有机会发生，所以这里是没有必要调用might_sleep()之类的检查函数的。
+
+===The problem with full preemption===
+
+到目前为上，讨论还只集中在“主动抢占模式”上，但内核已经支持了“完全抢占模式（full preemption）”，而且经过多年演化，这个功能已经相当成熟可靠了。H. Peter Anvin干脆地问，我们是不是应该废弃了“主动抢占模式”呢？但Mike Galbraith回答说："PREEMPT munches throughput."，是啊，经常有人说抢占会损伤吞吐量。但从原理上没有什么直接原因会让完全抢占模块对吞吐量造成负面影响，而且在吞吐量敏感的场合抢占也应该是很罕见的情形。一定是某种副作用，其中一个线索，Linus认为是对preemption count的检查操作 — 在完全抢占内核中，这个检查会非常频繁，同时条件语句也使编译器生成更慢的代码。
+
+===Optimizing full preemption===
+问题的根源在于一个叫作"preemption count"的变量，它保存位于内核栈底部的thread_info结构中。它并不是一个简单计数器，它的32位被分成了几个字段：
+
+*抢占计数，即内核关闭抢占的计数，行为上非常类似于“递归锁”的概念。(8位)
+*软中断嵌套数量。(8位)
+*硬是断嵌套数量。 (多数体系结构上10位)
+*PREEMPT_ACTIVE标志位，表示当前已经被抢占，或者刚刚被抢占。
+
+只要以上任何一个字段非零，内核抢占都会被禁用掉。虽然可以使用一些汇编技巧降低这个测试的开销，但更麻烦的是这些数据保存在了thread_info结构里，而这个结构必须根据内核栈指针推算出来，这使得整个操作更加昂贵了。
+
+一个重要的观察是这些计数器几乎都是与特定线程无关的：非运行状态的线程，这些计数器都为0，并且这些计数器非零时也根本不会发生内核抢占。所以，与其说它们是是任务的一种属性，还不如说是CPU的。这就是Peter Zijlstra的将它们变成per-CPU变量的补丁的“理论基础”，但PREEMPT_ACTIVE标志是个例外，这个标志的语义是单个任务级别的。Peter的第一个补丁并不能对问题缓解多少，原因是内核在检查一个任务能否被抢占时还需要检查thread_info中的另一个标志位TIF_NEED_RESCHED。除了preemption count为零时会检查这个标志，还有许多其它情形也如此。只要这个需要检查这个标志，完全抢占模式的额外运行开销就仍然存在。
+
+Linus大神出招说，这个标志也是可以移动到per-CPU变量里的，可以会保存在per-CPU preemption count的高位里。但这个地方有个微妙的问题：这个标志位可能被其它处理器访问，这可能会破坏preemption count的其它字段。但Linus提供了一种方案避免了潜在问题：用原子操作访问need rescheduling标志位，而其它计数器字段则可以无锁更新。虽然这种方法可以防止对其它字段的破坏，但访问其它计数器字段仍可能破坏need rescheduling标志位，这就有些背离做这些优化的初衷了——可能导致一些抢占唤醒的丢失，造成较长的延迟。最后，Peter给出了一种目前看来最棒的方案：目前，如果内核设置了一个任务的TIF_NEED_RESCHED就会向有关CPU发送一个IPI中断，而Peter的补丁是在IPI处理例程中将thread_info的TIF_NEED_RESCHED标志复制到per-CPU preemption count中，因为这个标志的复制操作发生在拥有preemption count的处理器上，所以不会出现任何race conditions。
+
+以上所有这些优化都还需要大量的review和性能测试，恐怕3.12之前是不在进入到upstream的，也许到那时，主动抢占就真的可以淘汰了。
+
+==Deferring mtime and ctime updates==
+*https://lwn.net/Articles/564120/
+
+频繁更新文件访问时间可能会造成可观的性能损失，这几乎是每个系统管理员都知道的事情了，并且记启用relatime（出现于2007年）功能也已经成为很多发行版的默认配置了。
+
+但其实内核并不只维护了文件最后访问时atime，还有文件内容最后修改时间（mtime），元数据最后修改时间（ctime）。一般来说维护这些文件时间并没有什么性能问题，但也有例外：对于mmap()文件，为了及时知道页面被写过（脏页）了，在每次页面被回写到磁盘上之后，内核都会将这个页面设置成只读的，这样，内核才能通过缺页异常得知这个信息。但每次缺页异常时还会把上述文件时间及其它文件系统相关状态写到磁盘上，不幸地是，Dave Chinner解释道，这些写操作是随着文件系统事务一起同步完成的，之后才能会将页面置成可写状态。于是，如果有文件内存映射页上的频繁写就会出现大量的文件系统操作，从而造成性能下降。
+
+被此事郁闷的Andy Lutomirski显然不是这个行为的拥护者，他还特别指出，这个行为是违反Single Unix Specification嘀，这些时间应该在写入磁盘时才更新（要么是msync()，要么是背景回写），显然内核在遵守标准上悲剧了。而且目前这种实现写回的也只是第一次写（将页从clean变成dirty）时的时间，而不是最后的写时间。Andy实现了一套补丁：文件时间不再页面变为可写时就马上写入磁盘，新做法是在相关的address_space结构上增加了一个新标志(AS_CMTIME)，内核会在之后msync()或者执行背景回写时调用address_space上的新操作flush_cmtime()通知文件系统刷新文件时间。这样就避免了潜在的性能问题。但有人留意到有些文件系统，例如NFS是依赖于这个文件时间检测数据的可用性的（stale），如果延迟这个操作可能导致NFS client误用已经无效的数据。Andy认为文件时间更新的语义已经“失足”了很长时间，他的补丁虽然不完美，但肯定是一个改进。David Lang提出其实只要在缺页异常时只更新内存中的文件时间但不刷新到磁盘上，Andy认可这个提议，但还没有实现。
+
+这个补丁还需要更多的review和测试，但已经没有什么功能上的反对意见了，瞧好吧。
+
+=其他有趣材料=
+*All About the Linux Kernel: Cgroup’s Redesign  http://www.linux.com/news/featured-blogs/200-libby-clark/733595-all-about-the-linux-kernel-cgroups-redesign
+*flink() at last? https://lwn.net/Articles/562488/
+*NUMA (Non-Uniform Memory Access): An Overview http://queue.acm.org/blog/?p=276
+*ZFS Still Trying To Compete With EXT4 & Btrfs On Linux http://www.phoronix.com/scan.php?page=article&item=zfs_linux_062&num=1
+*Queueing in the Linux Network Stack http://www.coverfire.com/articles/queueing-in-the-linux-network-stack/
+*QEMU 1.6 released http://wiki.qemu.org/ChangeLog/1.6
+*Btrfs-Progs 1.0 Might Come Soon With New Features http://www.phoronix.com/scan.php?page=news_item&px=MTQ0MTk

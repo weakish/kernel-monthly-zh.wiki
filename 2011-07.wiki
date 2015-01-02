@@ -1,0 +1,336 @@
+
+= RHEL5 =
+== 2.6.18-238.12.1 =&gt; 2.6.18-274  ==
+
+这次的变动比较大，按惯例，我过滤了一下changelog，过滤脚本如下： 
+<pre>ARCH="(powerpc)|(\[ppc64\])|(powerpc64)|(\[ppc\])|(s390)|(amd:)"
+FS="(gfs2:)|(cifs)|(xfs:)|(fat:)|(ntfs:)"
+DRIVERS="(\[drm\])|(\[usb\])|(\[scsi\])|(aerdrv)|(infiniband)|(v4l)|(sound)|(\[fcoe\])|(\[watchdog\])|(i7core_edac)|(i7300_edac)|(\[netdrv\])"
+NET="(sctp:)|(\[ipv6\])|(rds:)|(can:)|(dccp:)"
+XEN="(\[xen\])|(xen:)|(xen-)|(xen\ )"
+OTHER="(selinux:)|(\[build\])|(\[hwmon\])|(\[debug\])|(\[\modsign])"
+FIX="(fix)"
+grep -E -i -v -e "${ARCH}|${FS}|${DRIVERS}|${NET}|${XEN}|${OTHER}|(${FIX})" $1
+</pre> 
+此外，我还去掉了所有关于网卡驱动／块设备驱动方面的更新，这些更新包括但不限于tg3, bnx*, e1000, benet, igb, cnic, bna, cciss, mptfusion, i2c等。如果以上过滤掉的内容包括你感兴趣的内容，那就上ftp.redhat.com找SRPM看changelog吧，吼吼～ 
+
+其中有一些值得我们留意，标蓝了： 
+
+*[acpi] bus: check if list is empty before kfree()ing it (Matthew Garrett) [670373] 
+*<span style="color: rgb(0, 0, 255);">[acpi] reduce the number of resched IPIs (Matthew Garrett) [653398]</span>
+*[ata] ahci: AHCI mode for Intel Patsburg SATA RAID controller (David Milburn) [684361] 
+*[ata] ata_piix: honor ide=disable (Paolo Bonzini) [460821] 
+*[block] Add real API for dealing with blk_congestion_wait (Jeff Layton) [516490] 
+*[block] drop virtual merging accounting (Jeff Moyer) [638988] 
+*[block] drop vmerge accounting (Jeff Moyer) [638988] 
+*[block] Introduce rq_for_each_segment replacing rq_for_each_bio (Jeff Moyer) [638988] 
+*[block] Merge blk_recount_segments into blk_recalc_rq_segments (Jeff Moyer) [638988] 
+*[block] reduce stack footprint of blk_recount_segments() (Jeff Moyer) [638988] 
+*[char] Enable and extend Legacy PTY support for 4096 device pairs (Mauro Carvalho Chehab) [582776] 
+*[char] ipmi: don't poll non-existant IPMI Event Message Buffer (Tony Camuso) [578913] 
+*[char] vcs: hook sysfs devices to object lifetime (Mauro Carvalho Chehab) [622542] 
+*[char] virtio: make console port names a KOBJ_ADD event (Amit Shah) [669909] 
+*[char] virtio: Wake console outvq on host notifications (Amit Shah) [673459] 
+*[crypto] add XTS blockcipher mode support (Danny Feng) [553411] 
+*[fs] add lockd endianness annotations (Jeff Layton) [526829] 
+*[fs] avoid vmalloc space error opening many files on x86 (Larry Woodman) [681586] 
+*[fs] common helpers for seq_files working with list_heads (Jerome Marchand) [622647] 
+*[fs] dcache: allow __d_obtain_alias to return unhashed dentries (J. Bruce Fields) [613736] 
+*[fs] dcache: Close a race-opportunity in d_splice_alias (David Howells) [646359] 
+*[fs] debugfs: Implement debugfs_remove_recursive (Neil Horman) [692946] 
+*<span style="color: rgb(0, 0, 255);">[fs] ext2, ext3: copy i_flags to inode flags on write (Eric Sandeen) [431738]</span>*<span style="color: rgb(0, 0, 255);"> [fs] ext3: Always set dx_node's fake_dirent explicitly (Eric Sandeen) [662838]</span>
+*<span style="color: rgb(0, 0, 255);"> [fs] ext3, ext4: update ctime when changing permission by setfacl (Eric Sandeen) [709224]</span>
+*<span style="color: rgb(0, 0, 255);"> </span><span style="color: rgb(255, 0, 0);">[fs] ext4: protect inode bitmap clearing w/ spinlock (Lukas Czerner) [663563]</span>
+*<span style="color: rgb(255, 0, 0);"> [fs] ext4: serialize unaligned asynchronous DIO (Eric Sandeen) [689830]
+</span>
+*[fs] gfs: Never try to deallocate an inode on a read-only mount (Steven Whitehouse) [689943] 
+*[fs] ioctl: make fiemap map at least a blocksize amount (Josef Bacik) [663041] 
+*[fs] lockd: make lockd_down wait for lockd to come down (Jeff Layton) [653286] 
+*[fs] nfs: Add debugging facility for NFS aops (Jeff Layton) [516490] 
+*[fs] nfs: allow redirtying of a completed unstable write (Jeff Layton) [648657] 
+*[fs] nfs: back out the FS-Cache patches (Jeff Layton) [631950] 
+*[fs] nfs: break lease on nfsd v4 setattr (J. Bruce Fields) [610093] 
+*[fs] nfs: break nfsd v4 lease on unlink, link, and rename (J. Bruce Fields) [610093] 
+*[fs] nfs: change how FLUSH_STABLE flag is used (Jeff Layton) [441730] 
+*[fs] nfs: clean up nfs congestion control (Jeff Layton) [516490] 
+*[fs] nfs: clean up the unstable write code (Jeff Layton) [441730] 
+*[fs] nfs: Don't use ClearPageUptodate if writeback fails (Jeff Layton) [441730] 
+*[fs] nfsd: permit unauthenticated stat of export root (Steve Dickson) [491740] 
+*[fs] nfs: Ensure proper cleanup on rpc_run_task fail (Jeff Layton) [441730] 
+*[fs] nfs: extract some common sunrpc_cache code from nfsd (J. Bruce Fields) [589512] 
+*[fs] nfs: -&gt;flush and -&gt;fsync should use FLUSH_SYNC (Jeff Layton) [441730] 
+*<span style="color: rgb(0, 0, 255);">[fs] nfs: kswapd must not block in nfs_release_page (Jeff Layton) [516490]
+</span>
+*<span style="color: rgb(0, 0, 255);">[fs] nfs: Make close(2) async when closing O_DIRECT files (Jeff Layton) [626977]</span>
+*[fs] nfs: make sillyrename an async operation (Jeff Layton) [511901] 
+*[fs] nfs: make sure WRITE and COMMIT are uninterruptible (Jeff Layton) [441730] 
+*[fs] nfs: move nfs_sillyrename to unlink.c (Jeff Layton) [511901] 
+*[fs] nfs: nfs_writepages() cleanup (Jeff Layton) [516490] 
+*[fs] nfs: Only increment seqid for cmds seen by server (Sachin Prabhu) [651409] 
+*[fs] nfs: Optimise NFS close() (Jeff Layton) [626977] 
+*[fs] nfs: Prevent another deadlock in nfs_release_page (Jeff Layton) [516490] 
+*[fs] nfs: pure nfs client performance using odirect (Jeff Layton) [643441] 
+*[fs] nfs: reduce number of unnecessary commit calls (Jeff Layton) [516490] 
+*[fs] nfs: Remove incorrect do_vfs_lock message (Jeff Layton) [632399] 
+*[fs] nfs: set d_op on newly allocated dentries in nfs_rename (Jeff Layton) [702533] 
+*[fs] nfs: set source addr when v4 callback is generated (J. Bruce Fields) [659255] 
+*[fs] nfs: standardize the rename args container (Jeff Layton) [511901] 
+*[fs] nfs: standardize the rename response container (Jeff Layton) [511901] 
+*[fs] nfs: Tighten up the attribute update code (Jeff Layton) [672981] 
+*<span style="color: rgb(0, 0, 255);">[fs] nfs: Too many GETATTR/ACCESS calls after direct I/O (Jeff Layton) [626974]</span>
+*[fs] nfs: Try commit unstable writes in nfs_release_page (Jeff Layton) [516490] 
+*[fs] nfs: wait for COMMIT RPC complete before task put (Jeff Layton) [441730] 
+*[fs] only return EIO once on msync/fsync after IO failure (Rik van Riel) [652369] 
+*[fs] partitions: Validate map_count in Mac part tables (Danny Feng) [679284] {CVE-2011-1010} 
+*[fs] proc: protect mm start_/end_code in /proc/pid/stat (Eugene Teo) [684571] {CVE-2011-0726} 
+*[fs] quota: do not allow setting quota limits too high (Eric Sandeen) [594609] 
+*[fs] Rework /proc/locks w/seq_files and seq_list helpers (Jerome Marchand) [622647] 
+*[fs] seq_file: Introduce the seq_open_private() (Jerome Marchand) [622647] 
+*[fs] set stat's st_blksize to fs blocksize not page size (Eric Sandeen) [695168] 
+*[hwmod] i5k_amb: support Intel 5400 chipset (Dean Nelson) [603345] 
+*<span style="color: rgb(0, 0, 255);">[i386] Ignore spurious IPIs left over from crash kernel (Myron Stowe) [692921]</span>
+*[kernel] module: add sysctl to block module loading (Jerome Marchand) [645221] 
+*[md] dm: add dm_deleting_md function (Mike Snitzer) [678670] 
+*[md] dm: avoid destroying table in dm_any_congested (Mike Snitzer) [678670] 
+*[md] dm-crypt: support more encryption modes (Milan Broz) [660368] 
+*[md] dm: dec_pending needs locking to save error value (Mike Snitzer) [678670] 
+*[md] dm: export suspended state to targets (Mike Snitzer) [678670] 
+*[md] dm-ioctl: forbid messages to devices being deleted (Mike Snitzer) [678670] 
+*[md] dm-ioctl: retrieve status from inactive table (Mike Snitzer) [678670] 
+*[md] dm-ioctl: validate name length when renaming (Mike Snitzer) [678670] 
+*[md] dm-io: respect BIO_MAX_PAGES limit (Mike Snitzer) [678670] 
+*<span style="color: rgb(0, 0, 255);">[md] dm-mpath: add mutex to sync adding and flushing work (Mike Snitzer) [673058]</span>
+*[md] dm-mpath: avoid storing private suspended state (Mike Snitzer) [678670] 
+*[md] dm-mpath: flush workqueues before suspend completes (Mike Snitzer) [673058] 
+*[md] dm-mpath: hold io until all pg_inits completed (Mike Snitzer) [673058] 
+*[md] dm-mpath: pass struct pgpath to pg init done (Mike Snitzer) [673058] 
+*[md] dm-mpath: prevent io from work queue while suspended (Mike Snitzer) [673058] 
+*[md] dm-mpath: reject messages when device is suspended (Mike Snitzer) [678670] 
+*[md] dm-mpath: skip activate_path for failed paths (Mike Snitzer) [673058] 
+*[md] dm-mpath: validate hw_handler argument count (Mike Snitzer) [678670] 
+*[md] dm-mpath: validate table argument count (Mike Snitzer) [678670] 
+*[md] dm-mpath: wait for pg_init completion on suspend (Mike Snitzer) [673058] 
+*[md] dm-raid1: keep retrying alloc if mempool_alloc fails (Mike Snitzer) [678670] 
+*[md] dm: rename dm_get_table to dm_get_live_table (Mike Snitzer) [678670] 
+*[md] dm: rename dm_suspended to dm_suspended_md (Mike Snitzer) [678670] 
+*[md] dm-stripe: avoid div by 0 with invalid stripe count (Mike Snitzer) [678670] 
+*[md] dm: swap postsuspend call and setting suspended flag (Mike Snitzer) [678670] 
+*[misc] add bootmem_debug kernel parameter (Amerigo Wang) [662102] 
+*[misc] add ignore_loglevel kernel parameter (Amerigo Wang) [662102] 
+*[misc] add key_revoke() dummy for KEYS=n (Jeff Layton) [640891] 
+*[misc] add param to change default coredump_filter setup (Dave Anderson) [488840] 
+*[misc] Add printk_timed_ratelimit (Eric Sandeen) [689830] 
+*[misc] add support for __builtin_unreachable (Dean Nelson) [677396] 
+*[misc] enclosure: add support for enclosure services (James Takahashi) [682351] 
+*[misc] enclosure: return ERR_PTR() on error (James Takahashi) [682351] 
+*[misc] introduce ACCESS_ONCE (Jiri Pirko) [679407] 
+*[misc] mark various drivers/features as tech preview (Don Zickus) [701722] 
+*[misc] mce: reduce thermal throttle message severity (Matthew Garrett) [666972] 
+*[misc] module: remove over-zealous check in __module_get() (Jon Masters) [616125] 
+*[misc] netdevice.h: add netdev_mc_count (Michal Schmidt) [629609 651546 653357 656360] 
+*[misc] pm: add comment explaining is_registered kabi work-around (Don Zickus) [637930] 
+*[misc] sunrpc: only call get_seconds once in sunrpc_invalidate (David Howells) [589512] 
+*[misc] support for marking code as tech preview (Don Zickus) [645431] 
+*[misc] taint: Add taint padding (Don Zickus) [645431] 
+*<span style="color: rgb(0, 0, 255);">[misc] vdso: export wall_to_monotonic (Prarit Bhargava) [675727]
+</span>
+*[misc] vlan: Add function to get EtherType from vlan packets (Andy Gospodarek) [568312 568557 570366 571254 651467 653236 653359 653469 655022] 
+*[misc] vmware: increase apic_calibration_diff to 10000 (Prarit Bhargava) [665197] 
+*[misc] vsyscall: remove code changing syscall instructions to nop (Ulrich Obergfell) [689546] 
+*[mm] add vzalloc and vzalloc_node helpers (Neil Horman) [681303] 
+*[mmc] sdhci: Add support for O2Micro Card Reader (John Feeney) [659318] 
+*[mm] prevent file lock corruption using popen(3) (Larry Woodman) [664931] 
+*[mm] set barrier and send tlb flush to all affected cpus (Prarit Bhargava) [675793] 
+*[net] 8021q: VLAN 0 should be treated as no vlan tag (Jiri Pirko) [654878] 
+*[net] add ethtool -k sg off support for vlans (Paolo Bonzini) [668934] 
+*[net] Add netdev_alloc_skb_ip_align() helper (Herbert Xu) [506630] 
+*[net] add socket API recvmmsg, receive multiple messages (Thomas Graf) [582653] 
+*<span style="color: rgb(0, 0, 255);">[net] af_packet: allow multicast traffic on bond ORIGDEV (Jiri Pirko) [579000]</span>
+*<span style="color: rgb(0, 0, 255);"> [net] af_packet: option to return orig_dev to userspace (Jiri Pirko) [579000]</span>*[net] bonding: convert netpoll tx blocking to a counter (Neil Horman) [659594] 
+*<span style="color: rgb(0, 0, 255);">[net] bonding: prevent deadlock on slave store with alb mode (Neil Horman) [706414]</span>
+*[net] bonding: re-read speed and duplex when interface goes up (Andy Gospodarek) [677902] 
+*[net] bonding: unshare skbs prior to calling pskb_may_pull (Andy Gospodarek) [607114] 
+*[net] bridge: Add core IGMP snooping support (Herbert Xu) [506630] 
+*[net] bridge: Add hash elasticity/max sysfs entries (Herbert Xu) [506630] 
+*[net] bridge: Add multicast count/interval sysfs entries (Herbert Xu) [506630] 
+*[net] bridge: Add multicast data-path hooks (Herbert Xu) [506630] 
+*[net] bridge: Add multicast forwarding functions (Herbert Xu) [506630] 
+*[net] bridge: Add multicast_router sysfs entries (Herbert Xu) [506630] 
+*[net] bridge: Add multicast_snooping sysfs toggle (Herbert Xu) [506630] 
+*[net] bridge: Add multicast start/stop hooks (Herbert Xu) [506630] 
+*[net] bridge: allow changing hardware addr to any valid address (Amerigo Wang) [705997] 
+*[net] bridge: Allow tail-call on br_pass_frame_up (Herbert Xu) [506630] 
+*[net] bridge: Avoid unnecessary clone on forward path (Herbert Xu) [506630] 
+*[net] bridge: cleanup: remove unneed check (Herbert Xu) [506630] 
+*[net] bridge: depends on INET (Herbert Xu) [506630] 
+*[net] bridge: Disable multicast snooping by default (Herbert Xu) [506630] 
+*[net] bridge: Do br_pass_frame_up after other ports (Herbert Xu) [506630] 
+*[net] bridge: ensure br_multicast_query error path unlock (Herbert Xu) [506630] 
+*[net] bridge: Kill clone argument to br_flood_* (Herbert Xu) [506630] 
+*[net] bridge: make bridge address settings sticky (Amerigo Wang) [705997] 
+*[net] bridge: Make first arg to deliver_clone const (Herbert Xu) [506630] 
+*[net] bridge: Make IGMP snooping depend upon BRIDGE. (Herbert Xu) [506630] 
+*[net] bridge: Move NULL mdb check into br_mdb_ip_get (Herbert Xu) [506630] 
+*[net] bridge: restore ebt ksym versions (Herbert Xu) [626659] 
+*[net] bridge: Split may_deliver/deliver_clone out (Herbert Xu) [506630] 
+*[net] bridge: support netpoll over bridge (Amerigo Wang) [556811] 
+*[net] bridge: Use BR_INPUT_SKB_CB on xmit path (Herbert Xu) [506630] 
+*[net] bridge: Use RCU list primitive in __br_mdb_ip_get (Herbert Xu) [506630] 
+*[net] core: clear allocs for privileged ethtool actions (Jiri Pirko) [672433] {CVE-2010-4655} 
+*[net] disable lro on phys device when dev is a vlan (Neil Horman) [696374] 
+*[net] enable SG on vlan devices if supported on the NIC (Paolo Bonzini) [668934] 
+*[net] enable VLAN SG on additional drivers (Paolo Bonzini) [668934]
+*[net] explicitly enable VLAN SG when already in use (Paolo Bonzini) [668934] 
+*[net] force new skbs to allocate a minimum of 16 frags (Amerigo Wang) [694308] 
+*[net] gro: reset dev pointer on reuse (Andy Gospodarek) [600350] 
+*[net] htb: Make HTB scheduler work with TSO (Thomas Graf) [481546] 
+*[net] igmp: ip_mc_clear_src only when we no users of ip_mc_list (Veaceslav Falico) [707179] 
+*[net] ipv4: make accept_local writeable for loopback (Neil Horman) [672570] 
+*[net] ipv4/tcp_timer: honor sysctl tcp_syn_retries (Flavio Leitner) [688989] 
+*[net] ipv6: Add GSO support on forwarding path (Thomas Graf) [648572] 
+*[net] ipv6: add missing support for local_reserved_ports (Amerigo Wang) [669603] 
+*[net] ipv6: fragment local tunnel IPSec6 pkts if needed (Herbert Xu) [661110] 
+*[net] ipv6: honor SO_BINDTODEVICE parameter when routing (Jiri Olsa) [568881] 
+*<span style="color: rgb(0, 0, 255);">[net] limit socket backlog add operation to prevent DoS (Jiri Pirko) [657309] {CVE-2010-4251}</span>
+*[net] netconsole: Cleanups, codingstyle, prettyfication (Amerigo Wang) [556811] 
+*[net] netconsole: Introduce netconsole netdev notifier (Amerigo Wang) [556811] 
+*[net] netconsole: prevent setup netconsole on a slave device (Amerigo Wang) [698873] 
+*[net] netconsole: Remove bogus check (Amerigo Wang) [556811] 
+*[net] netconsole: Simplify boot/module option setup logic (Amerigo Wang) [556811] 
+*[net] netconsole: Use netif_running() in write_msg() (Amerigo Wang) [556811] 
+*[net] netpoll: disable netpoll when enslave a device (Amerigo Wang) [698873] 
+*[net] netpoll: setup error handling (Amerigo Wang) [556811] 
+*[net] skbuff: add skb_checksum_none_assert (Michal Schmidt) [629609 651546 653357 656360] 
+*[net] sunrpc: a better way to set tcp_slot_table_entries (Harshula Jayasuriya) [654293] 
+*[net] sunrpc: Don't disconnect if connection in progress (Jeff Layton) [680329] 
+*[net] sunrpc: ensure cache_check caller sees updated entry (J. Bruce Fields) [589512] 
+*[net] sunrpc: modifying valid sunrpc cache entries is racy (J. Bruce Fields) [589512] 
+*[net] sunrpc: move cache validity check into helper function (J. Bruce Fields) [589512] 
+*[net] sunrpc: take lock on turning entry NEGATIVE in cache_check (J. Bruce Fields) [589512] 
+*[net] support for NETIF_F_HIGHDMA on vlan interfaces (Andy Gospodarek) [568312 568557 570366 571254 651467 653236 653359 653469 655022] 
+*[net] tc: Ignore noqueue_qdisc default qdisc when dumping (Thomas Graf) [627850] 
+*[net] tun: introduce tun_file (Michael S. Tsirkin) [672619] 
+*[net] virtio: add get_drvinfo support to virtio_net (Laszlo Ersek) [645646] 
+*[net] virtio_net: update trans_start properly (Jiri Olsa) [653828] 
+*[pci] Add HP BL620c G7 to pci=bfsort whitelist (Prarit Bhargava) [680946] 
+*[pci] backport common vpd support functions (Neil Horman) [683978] 
+*[pci] Disable PCI MSI/X on portable hardware (Prarit Bhargava) [703340] 
+*[pci] Enable pci=bfsort by default on future Dell systems (Shyam Iyer) [689047] 
+*[pci] Enable PCI bus rescan for PPC64 only (Prarit Bhargava) [683461] 
+*[pci] Ensure devices are resumed on system resume (Matthew Garrett) [644440] 
+*[pci] export msi_desc struct and msi_desc array (Prarit Bhargava) [697666] 
+*[pci] expose function reset capability in sysfs (Alex Williamson) [689860] 
+*[pci] intel-iommu: Flush unmaps at domain_exit (Alex Williamson) [705455] 
+*[pci] intel-iommu: Only unlink device domains from iommu (Alex Williamson) [705455] 
+*[pci] intel-iommu: Unlink domain from iommu (Alex Williamson) [688646] 
+*[pci] make pcie_get_readrq visible in pci.h (Stanislaw Gruszka) [481629] 
+*[pci] msi: remove pci_save_msi|x_state() functions (Prarit Bhargava) [636260] 
+*[pci] msi: simplify the msi irq limit policy (Prarit Bhargava) [652799] 
+*[pci] msi: use msi_desc save areas in drivers/pci code (Prarit Bhargava) [636260] 
+*[pci] msi: use msi_desc save areas in msi state functions (Prarit Bhargava) [636260] 
+*[pci] return correct value when writing to reset attribute (Alex Williamson) [689860] 
+*[pci] SRIOV: release VF BAR resources when device is hot unplug (Don Dutile) [698879] 
+*[redhat] configs: config file changes for SES Enablement (James Takahashi) [682351] 
+*[redhat] configs: enable building CXGB4_ISCSI (Mike Christie) [567452] 
+*[redhat] kabi: Add cancel_work_sync to kABI (Jon Masters) [664991] 
+*[redhat] kabi: Add compat_alloc_user_space to kABI (Jon Masters) [703167] 
+*[redhat] kabi: Add dm_put to kABI (Jon Masters) [707003] 
+*[redhat] kabi: Add pci_ioremap_bar and pci_reset_function to kABI (Jon Masters) [677683] 
+*[redhat] kabi: Add random32 and srandom32 to kABI (Jon Masters) [668815] 
+*[redhat] spec: assorted cleanup and streamlining 
+*[redhat] spec: trim srpm size and vastly improve prep time (Jarod Wilson) [687950] 
+*[virtio] console: don't access vqs if device unplugged (Amit Shah) [681179] 
+*[virtio] console: no device_destroy on port device (Amit Shah) [681179] 
+*[virtio] virtio_ring: Decrement avail idx on buffer detach (Amit Shah) [699426] 
+*[virt] netback: take lock when removing entry from list (Laszlo Ersek) [648854] 
+*[virt] xen/netback: signal front-end close event via udev (Paolo Bonzini) [661985] 
+*[x86_64] Disable Advanced RAS/MCE on newer Intel processors (Prarit Bhargava) [697508] 
+*[x86_64] Ignore spurious IPIs left over from crash kernel (Myron Stowe) [692921] 
+*[x86_64] nmi_watchdog: modify default to perf counter 1 (Don Zickus) [633196 659816] 
+*[x86_64] Support NMI watchdog on newer AMD CPU families (Frank Arnold) [682835] 
+*[x86_64] Use u32, not long, to set reset vector back to 0 (Don Zickus) [675258] 
+*[x86] Convert BUG() to use unreachable() (Dean Nelson) [677396] 
+*[x86] cpufeature: Update AMD CPUID feature bits (Frank Arnold) [682835] 
+*[x86] smpboot: Use compute unit info to determine thread siblings (Frank Arnold) [682835]
+
+= RHEL6 =
+== 2.6.32-131.4.1 =&gt; 2.6.32-131.6.1  ==
+
+*[x86] intel-iommu: Flush unmaps at domain_exit (Alex Williamson) [713458 705441] 
+*[x86] intel-iommu: Only unlink device domains from iommu (Alex Williamson) [713458 705441] 
+*<span style="color: rgb(0, 0, 255);">[block] fix accounting bug on cross partition merges (Jerome Marchand) [682989 669363]</span>
+*[scsi] mpt2sas: move event handling of MPT2SAS_TURN_ON_FAULT_LED in process context (Tomas Henzl) [714190 701951] 
+*<span style="color: rgb(0, 0, 255);">[fs] ext3: Fix lost extented attributes for inode with ino == 11 (Eric Sandeen) [712413 662666]</span>
+*<span style="color: rgb(0, 0, 255);">[mm] Prevent Disk IO throughput degradation due to memory allocation stalls (Larry Woodman) [711540 679526]</span>
+*<span style="color: rgb(0, 0, 255);"> [mm] thp: simple fix for /dev/zero THP mprotect bug (Andrea Arcangeli) [714762 690444]</span>
+*[kernel] cgroupfs: use init_cred when populating new cgroupfs mount (Eric Paris) [713135 700538] 
+*[netdrv] ixgbe: adding FdirMode module option (Andy Gospodarek) [711550 707287] 
+*[net] vlan: remove multiqueue ability from vlan device (Neil Horman) [713494 703245] 
+*[net] Fix netif_set_real_num_tx_queues (Neil Horman) [713492 702742] 
+*[net] sock: adjust prot-&gt;obj_size always (Jiri Pirko) [709381 704231] 
+*[net] fix netns vs proto registration ordering (Wade Mealing) [702305 702306] {CVE-2011-1767 CVE-2011-1768} 
+*[virt] x86: Mask out unsupported CPUID features if running on xen (Igor Mammedov) [711546 703055] 
+*[virt] i8259: initialize isr_ack (Avi Kivity) [711520 670765] 
+*[virt] VMX: Save and restore tr selector across mode switches (Gleb Natapov) [711535 693894] 
+*[virt] VMX: update live TR selector if it changes in real mode (Gleb Natapov) [711535 693894]
+
+==RHEL6 kernel over RHEL5==
+
+上个版本的内核配置存在一个问题，可能导致机器无法引导，现在修复了。
+
+建议大家在RHEL5上试用taobao 2.6.32内核，以后我们在部分机器上，甚至是大范围地使用这个内核，以下是下载和安装说明：
+<pre>http://wiki.ops.aliyun-inc.com/index.php/RHEL6_kernel_over_RHEL5</pre>
+
+=Upstream=
+
+3.0.0千呼万唤始出来，我们看看有什么新东东，先列出资料来源：
+
+*Linux 3.0 http://kernelnewbies.org/Linux_3.0
+*What's new in Linux 3.0 http://www.h-online.com/open/features/What-s-new-in-Linux-3-0-1279552.html
+*Kernel Log: Coming in 3.0
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-0-Part-1-Networking-1257847.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-0-Part-2-Filesystems-1263681.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-0-Part-3-Infrastructure-1275463.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-0-Part-4-Drivers-1276887.html
+
+以下是摘要，希望看原版的同学，自行点击上面的URL喽～
+
+==网络子系统==
+*BPF过滤器的JIT。tcpdump的-d选项用于生成socket option skfilter用的bytecode。这个选项的功能差不多可以看到成per-socket的包过滤器。在之前的内核里，这些bytecode是被解释执行的，本质上与python解释器做得类似：一个基于指令的dispatch循环。这样的循环对于CPU的pipeline是极不友好的，为了提高skfilter的速度，Eric提交了这个补丁：内核不再解释执行，而是在设置filter时先将bytecode翻译成汇编代码，然后在包过滤时直接执行这些汇编代码。在一个简单的UDP性能测试中，每次过滤可以节省50ns，COOL！这个点子与我们以前提过的nftable有些类似。详见：http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=0a14842f5a3c0e88a1e59fac5c3025db39721f74
+*Samba的开发者Anton Blanchard提交了一个补丁，引入新的系统调用sendmmsg()。这个东东与recvmmsg()很相似啦－－在一次系统调用里，发多个消息才切换回用户空间。原理简单，但效果不错，作者测试的结果是使用UDP时有20%的提升，使用raw socket时有30％提升。如果关注小包性能的话，这个非常有帮助，因为我观察过，小包发送性能的一个巨大瓶颈就是内核／用户上下文切换时间，其次是一些锁争用。这个补丁可以在一定程度上缓解前一个问题。
+*如果想在用户空间处理ICMP echo报文（即ping），目前只有使用AF_PACKET才行。但这个操作需要一定特权（比如root）才能做到，这也是ping程序需要setuid的根本原因。这个补丁引入了 IPPROTO_ICMP，它允许普通用户也能够接收／发送ICMP echo报文。
+*其他有意思的变化包括：新的packet调度器QFQ，更好的namespace支持、基本的Wake on Wireless LAN支持、驱动更新等。
+
+==文件系统==
+*btrfs。这次btrfs的变动不小，主要有：
+**Delayed Inode Items Operation(Miao Xe), 通过延迟操作，达到减少b-tree的插入／删除操作的目的，提高文件创建性能20%，删除文件性能的30%；
+**New btrfs inode allocation cache (Li Zefan)，防止在大量创建／删除文件操作之后发生inode编号溢出。
+**Device scrubbing (Arne Jansen)，这是个新功能补丁。可以让文件系统读取数据时检查检验和，如果发现校验和失败，自动寻找正确拷贝返回到用户程序
+**New auto_defrag mount option。btrfs依赖于COW的工作方式，因而更容易产生碎片。这个选项可以检测文件的“小随机写”行为并对其进行碎片整理。
+*其他
+**ext4: 支持"punch hole"，这个功能用于让用户通知内核，一个文件的哪些部分是没有数据的，因而内核可以回收掉这部分磁盘空间。这在虚拟化场景下特别有用。
+**tmpfs，支持部分扩展属性。xfs/nfs也有一些新的功能变化。
+
+==核心系统==
+*虚拟化。集成了Xen的Storage backend，这意味着3.0内核已经具备了作为Xen domain0的所有必要功能。而且，qemu也完成了对硬件的模拟功能，可以使用在Xen上使用HVM（硬件虚拟化加速）技术了。
+*Intel CPU feature: Supervisor Mode Execution Protection (SMEP)的支持。这个补丁会禁止内核执行用户页面中的代码，是一道新的安全屏障。这个技术的历史背景和细节可以在这里找到不错的描述：http://vulnfactory.org/blog/2011/06/05/smep-what-is-it-and-how-to-beat-it-on-linux/
+*Clean cache。这是之前Oracle "transcendent memory"补丁的后续版本。这个功能已经在ext3/ext4/btrfs/xfs中得到了支持。它的工作原理是当内核决定回收一个page cache页面（此时这个页面是clean的，即脏数据已经写回到下级存储上了）时，内核首先试图将它把交给cleancache托管。之后，内核需要使用这个页面时不是直接从下级存储上直接读取，而是先尝试从cleancache上获取，如果失败再从下级存储中读取。这种机制可以看成是一种介于内存（page cache）与磁盘之间的中间缓存，但又不同于传统概念上的缓存，对于写进它的数据，并无保证一定能读取回来，但一定不会读出错误数据，因此只能用于clean page，这也是clean cache的名称由来。Clean cache的后端，可能是zcache（压缩数据），也可能是Xen（可弥补气球驱动的部分缺憾）。性能测试表明，虽然引入clean cache有轻微性能代价，但对于内存压力很高（特别是memory over commit）的场合可以得到显著性能改进。另外，对于虚拟化的使用场景，Clean cache更可以用于实现共享一份完全相同的内存页面，降低内存需要。
+*其他：新的处理器支持，KVM的功能更新和性能优化、逐步解决ARM平台代码的“混乱”现状、修复重启问题、默认关掉CONFIG_OPTIMIZE_FOR_SIZE、在hlist/list/skbqueue等代码去掉对prefetch的使用、改进ftrace，perf实现的优化、intel IOMMU也可以支持super page了，等等。
+
+= 文章摘要 =
+
+*What are they polling for? http://lwn.net/Articles/450658/
+
+(e)poll/select是众所周知的I／O multiplex功能了：我们可以在一个文件描述符上注册几种I／O事件，之后发生这些事件时得到通知。但目前缺少一种方便的方法使“后端”知道用户需要什么，从而及时启动相应的处理（例如：fire up some device machinery）而不是在事件发生时再通知。这个补丁对poll()的内核API做一点修改，使获取这类信息更为方便。注：这个修改与syscall接口无关。 
+
+*Deferred driver probing https://lwn.net/Articles/450460/
+
+内核遇到的问题千奇百怪：例如驱动作为模块时可以正常工作，但编译到内核里却不行。原因有些硬件需要其他硬件配合才行，这意味着对驱动加载顺序有一定要求，但现有的驱动模型里面还没有功能可以满足这个需要。Grant的这个补丁提供了一个简单的解决方案：当加载驱动程序时，如果发生这种配合性的错误，就把这种驱动加入到一个“重试”链表中，之后，在有新硬件被成功加载之后，再遍历这个“重试”链表。虽然这个方案有些问题，但确实可以工作。所以，“<span style="color: rgb(0, 0, 255);">Grant's patch offers a "good enough" solution which appears capable of solving the problem most of the time. Accepting "good enough" when it's truly good enough is a key part of pragmatic programming. So chances are we'll have deferred driver initialization in the kernel sometime soon; fancier mechanisms may be rather longer in coming.</span>”。哈哈，pragmatic真是无处不在啊。
+
+*IPv6 NAT http://lwn.net/Articles/452293/
+
+听上去有些怪不是？IPv6地址那么多，我们还需要NAT么？但NAT除了节约IP地址之外，也是隐藏网络拓扑的一种手段，从这个意义上讲，IPv6上的NAT也并非一无是处。
+
+=其他=
+*Solaris(Illumos) Future? http://lists.illumos.org/pipermail/developer/2011-July/002785.html
+*Shed Skin: Another Way To Compile Python Code http://www.phoronix.com/scan.php?page=news_item&px=OTYzMg

@@ -1,0 +1,86 @@
+= 内核分享 =
+
+分享计划驻足于此：http://wiki.ops.aliyun-inc.com/index.php/Slides
+
+*本期
+**主题　－　Inside TCP stack : Overview
+**时间　－　2011年1月13日 16:00 - 18:00
+**地点　－　泰康金融大厦27F，飞天谷
+*下期
+**主题（暂定）　－　RPS/RFS in Linux networking
+
+= RHEL5/6 =
+==无更新==
+在Redhat的FTP上内核无更新
+
+==RHEL6内核尝鲜==
+
+在RHEL5上试用新内核很简单，以下这个URL介绍了安装方法，只是两个RPM包
+*http://wiki.ops.aliyun-inc.com/index.php/RHEL6_kernel_over_RHEL5
+除了体验新内核的新功能之外，一个额外值得关注的工具是perf，使用这个工具可以很容易的找到性能热点，最简单的使用方法是
+ 
+   /usr/libexec/perf.内核版本号　top
+
+就可以列出系统当前的性能热点了。由于开发环境的限制，以上RPM包中没有包括这个工具的manpage，有兴趣的同学可以在网上搜索一下这个工具的用法，功能非常强大。
+
+还有一些新的系统工具程序值得侧目，它们可以在以下ＵＲＬ里找到
+
+*http://kernel.corp.aliyk.com/akt/downloads/RPMS/RHEL6_over_RHEL5u4/
+
+主要包括
+
+*blktrace，可以用于追踪块设备子系统
+*systemtap，类似于Solaris上dtrace的工具
+*trace-cmd，ftrace的命令行封装工具
+*iotop，可以用它找当前哪个任务的I/O最忙。
+
+除了systemtap，其他三个工具在RHEL5的旧内核上都是不可用的。
+
+= Upstream =
+虽然Torvalds预言2.6.37会于圣诞前后发布，但这次确实是又跳票了，倒是h-online的报道如期而至，我们先来看看2.6.37都有什么东东吧，以下原新闻链接：
+
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-37-Part-1-Graphics-1144218.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-37-Part-2-File-systems-1148305.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-37-Part-3-Network-and-storage-hardware-1153025.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-37-Part-4-Architecture-and-infrastructure-code-1156965.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-37-Part-5-Drivers-1158991.html
+
+摘要如下：
+*将block-barrier-request的语义向上迁移到具体文件系统的层面上，以提高系统的块ＩＯ的性能。换言之，如果某块设备上只有一个文件系统的话，这个优化并没有额外的好处。http://lwn.net/Articles/400541/。
+*writeback: 如果当前的BDI不处于拥塞状态，或者当前zone并不处于严重拥塞状态就不进入休眠。ＢＤＩ是啥？请关注震宇的关于“writeback”的分享:D 
+http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=0e093d99763eb4cea09f8ca4f1d01f34e121d10b
+*x86用memblock代替bootmem。
+*内核提供第三种ＲＣＵ实现：TINY_PREEMPT_RCU。这主要用于单处理器系统，旨在降低内存消耗，并且可以抢占，因而可以用于实时任务中。
+*集成部分Xen代码，包括'initial domain support'，从而内核可以作为Xen Dom0运行，但仍然比思杰提供的版本缺少部分功能。
+*调度子系统在计算任务的时间不再包括中断处理部分，但这个补丁目前没有考虑虚拟处理器。
+*调度子系统不再试图进行实时（高优先级）任务的跨ＣＰＵ迁移，从而避免这些任务在ＣＰＵ间反复跳转（bounce around the CPUs），http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=43fa5460fe60dea5c610490a1d263415419c60f6
+*内核的核心代码不再需要ＢＫＬ，虽然还有少数驱动程序和文件系统仍然需要ＢＫＬ，但这些大部分已经是过时的组件了。
+*删除CONFIG_SYSFS_DEPRECATED配置参数，新的内核使用引导参数sysfs.deprecated完成相同的功能。
+*ext4/btrfs的性能改进，ext4终于有接近XFS的意思了，吼吼～
+*允许一个进程打开超过2^31个文件。
+*大扇区(>512 bytes)支持，初步测试ＯＫ。
+*bnx2 驱动：firmware更新至6.0.x，http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=22fa159d37efbfe781bbb99279efe83f58b87d29
+
+此外，还有一个编辑中的链接：
+*http://kernelnewbies.org/Linux_2_6_37
+这个我们留着下次再说。
+
+= Others =
+*这是一个关于RHEL6的第三方review:  http://www.itreviews.co.uk/software/s987.htm
+*对于ext4，这应该是又一个好消息，不过，Google的信心很大程度上可能归功于Tso刚刚被他们收了去： http://arstechnica.com/open-source/news/2010/12/ext4-filesystem-hits-android-no-need-to-fear-data-loss.ars
+
+= net/ipv4 changelog/2010-12 =
+
+*12.23 tcp: 2.6.29将TCP hash tables转换为RCU，但没有将listening_get_next()中的sk_next()转换为sk_nulls_next()，从而导致在读取procfs时可能出现“死”循环：无法适当地判断冲突链的结束。
+*12.22 ipv4: 不允许为已经关闭（ＤＯＷＮ）设备创建路由， ip_route_output_slow()此时会直接返回-ENETUNREACH
+*12.22 KEYS: 在__key_link_begin()不调用up_write()，避免解锁不平衡('BUG: bad unlock balance detected!')
+*12.20 net_sched: sch_sfq: 对于新的flow，应该重新初始化allot，不应该使用继承的值，从而避免了出现burst流量。
+*12.16 net: fix nulls list corruptions in sk_prot_alloc. 
+*12.5 net: fix skb_defer_rx_timestamp() ，自commit c1f19b51d1d8 (net: support time stamping in phy devices.)之后，内核在使用了 CONFIG_NETWORK_PHY_TIMESTAMPING=y时，内核在处理无以太网帧头的frame可能会崩溃。这个修正解决掉了kernel bugzilla #24102
+*12.7 tcp: 确保每次调用tcp_cookie_size_check()时都读取一次sysctl_tcp_cookie_size，避免多处理器下的竞争。
+*12.6 tcp: 避免对sysctl_tcp_tso_win_divisor的可能的除零操作。
+*12.5 llc: fix a device refcount imbalance
+*12.3 tcp: 初始接收窗口的一个Bug fix。增加针对initial receive window的一个边界检查。如果route metric上指定了RTAX_INITRWND，原代码不正确将initial receive window缩小到init_cwnd。正确的行为是加以继续判断，允许它保持计算好的值不变。
+
+= Other subsystem changelog? =
+*有没有兄弟关心其他子系统的变化，可以追加于此

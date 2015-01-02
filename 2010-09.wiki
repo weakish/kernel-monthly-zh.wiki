@@ -1,0 +1,98 @@
+=== 特别通告 ===
+* HelloGcc 2010 workshop召开在即，有兴趣的同学，可以报名：http://linux.chinaunix.net/hellogcc2010/
+* 今年的中国Linux内核开发者大会于2010年10月17日在上海交通大学闵行校区软件学院报告厅举行。今年的主题有：
+**Debugging Linux Kernel by Ftrace
+**Receive packet steering
+**针对脏内存的重重限制
+**Linux内核的演变以及对策
+**Linux RAS(Reliability, Availability, Serviceability)
+**Topic Visual comparison of linux and other Unix--like systems
+**Networking and Multicore / NUMA - The Last Mile
+有兴趣的同学，得准备一下啦。
+感谢李睿博同学提供信息！
+
+=== RHEL5 ===
+内核更新到2.6.18-194.17.1.el5，主要变更有：
+*Redhat将这个bug归为Important level，因此值得我们留意：修复一个64位兼容模式中可能导致提权的安全漏洞（CVE-2010-3081）。具体原因是内核在敏感位置上没有对%RAX高３２位进行合法性检查，导致从32位兼容层进入内核时可能导致溢出，从而实现提权。相关的ＵＲＬ：
+https://bugzilla.redhat.com/show_bug.cgi?id=479969
+
+https://www.redhat.com/security/data/cve/CVE-2010-3081.html
+
+https://access.redhat.com/kb/docs/DOC-40265　（这里面包括一份攻击代码）
+
+*在bonding driver里增加对client MAC地址是否变化的检查。这也是个有趣的bug，如果不修正，会导致两个使用ALB模式的bonding机器永远互相对发ARP reply。原因是ALB模式下bonding需要跟踪／更新每个client的ＭＡＣ，但更新过程又没有检查是否确实有必要更新。这个修改已经合并到upstream了，详细的ＵＲＬ：https://bugzilla.redhat.com/show_bug.cgi?id=610234
+
+*修正一个net sched中的内存泄漏，否则每次tc dump时会有32bit的内存泄漏，详见
+
+http://git.kernel.org/?p=linux/kernel/git/davem/net-2.6.git;a=commitdiff;
+h=1c40be12f7d8ca1d387510d39787b12e512a7ce8
+
+*完善之前修正stack overflow的补丁，这是上次发现的“栈溢出写坏数据区”bug的跟进，不再赘述。
+
+*此外，还有一些针对xen/ext4等的变化，因为我们没有使用这部分功能，忽略之。有兴趣的同学，可以rpm --changelog这个新内核。
+
+=== RHEL6 ===
+以下是在学习RHEL6时，发现的两个比较新鲜的玩意儿（这两个功能也已经是合并到upstream中的），分享一下：
+* 新的recvmmsg()系统调用，可以在一次系统调用里接收多个message，在处理小包比较多的场合这无疑是更好的解决方案。内核实现上也非常直观：
+<pre>
+while (datagrams < vlen) {
+        err = __recvmsg(XXX);
+        datagrams ++;
+}
+</pre>
+显然，这样就省去了多次的内核／用户的上下文切换。
+
+* RHEL6的内核可以为某些应用程序预留出端口号，记得建强同学曾经寻找过，但可惜RHEL5上还没有这个功能。细节见本期的net/ipv4子系统的changelog吧。
+
+=== Others ===
+
+* NetBSD改进了网络过滤框架，现在叫NPF，除了一些“可伸缩性”是的改变，N-code的核心想法，很像Linux上的nftable：
+
+NPF: http://mail-index.netbsd.org/netbsd-announce/2010/09/13/msg000110.html
+
+nftable: http://lwn.net/Articles/324989/
+
+简而言之，nftable将一系列过滤要求编译成协议无关的“微代码”，由内核执行这些“微代码”。现有iptable就通过一系列控
+制命令通知内核执行iptable动作的，这些动作是依赖于具体协议的。
+
+* 大牛Taylor为gold引入了STT_GNU_IFUNC，这为我们做运行时优化／调试／hotfix等功能又开辟了一条新路：可以在运行时替换掉一些对系统性能／安全有重要影响的符号，不过，会不会有安全泄漏呢？详见
+
+http://www.airs.com/blog/archives/403
+
+* Oracle发布了一版Linux内核，号称“Unbreakable Enterprise Kernel“，且不论其中的是是非非，因为这个内核声称可以在RHEL5上完全运行起来，这起码说明，在RHEL5上跑新内核是一个可以获得“更多功能”／“更好性能”的可行方案。
+
+http://www.marketwatch.com/story/oracle-debuts-oracles-unbreakable-enterprise-kernel-for-oracle-linux-2010-09-20
+
+* libc漏洞，广泛存在于各种libc的实现中，包括敬爱的GNU libc。虽然ＦＴＰ服务是个典型受害者，但并不局限于它，可以很好地进行memory ddos攻击，详见：
+
+http://securityreason.com/securityalert/7822
+
+* LLVM发布2.8，喜欢编译器的同学可以关注一下，FreeBSD计划用ＬＬＶＭ替换掉ＧＣＣ，此外Apple和Adobe也是LLVM的支持者。这个版本的LLVM/Clang可以自举了，改进对Ｃ＋＋更好的支持。详见：
+
+http://www.h-online.com/open/news/item/LLVM-2-8-compiler-infrastructure-released-1103218.html
+
+下面是接着上期的net/ipv4的changelog，下期会关注部分2010.10和回顾2009的net/ipv4的changelog。
+
+=== net-2.6.git changelog ===
+==== 2010 ====
+*9.27  bugfix［此bug可能也会影响RHEL5］ 在64位机器上使用sendmsg()发送超过4GB的数据，会因为长度溢出导致发送行为异常。见kernel bugzilla #16603
+*9.24  bugfix 组合使用ＴＳＯ和ＦＡＣＫ算法时，TCP可能会错误地把丢包统计信息清０，从而对恢复／重传造成间接影响。
+*9.21  bugfix 在进行ＩＰ分片切换快速路径和标准路径时，可能因为错误计算skb->truesize导致出现负的sk_wmem_alloc，甚至提前释放socket结构。    
+*2010.8.24 bugfix 在对方关闭ＴＣＰ连接时，使select(writefds)有所动作。
+*2010.7.30 增加针对TCP thin-stream的三个getsockopt(): TCP_THIN_LINEAR_TIMEOUTS and TCP_THIN_DUPACK
+*2010.7.xx ２个内存泄漏修复。
+*2010.6.29 引入ＩＰ分片的快速处理路径，这样就可以快速处理按顺序收到的ＩＰ分片。
+*2010.6.21 syncookies: 增加对ＥＣＮ的支持
+*2010.6.24 bugfix [此bug最初在RHEL5上发现]: 在已经关闭的TCP连接上调用tcp_close()不再发达RESET。
+*2010.6.15 增加IPv4套接字选项IP_NODEFRAG。只影响netfilter在进行连接跟踪时的分片重组与否。
+*2010.6.7 大幅提高读取/proc/net/tcp时性能。
+*2010.6.3 修正一个ＲＰＳ的bug，解决一个更新skb->hash时的竞界条件。
+*2010.6.x: 通过使用RCU避免在IPv4/ARP/RAW代码中避免２０多个原子操作。
+*2010.5.26 arp_notify: 允许驱动显式发出一个notification事件，这允许更快的虚拟机迁移。
+*2010.5.29 bugfix 修正 sk_forward_alloc 计算错误
+*2010.5.26 bugfix: 修正新的 lock_sock_bh/unlock_sock_bh　机制中的，这个机制对于两个分别使用常规的lock_sock/release_sock，和lock_sock_bh/unlock_sock_bh的线程并不可靠。
+*2010.5.26 bugfix ipmr: off by one in __ipmr_fill_mroute()
+*2010.5.17 bugfix: 使RPS在使用　tunnel　时也可以工作
+*2010.5.17 bugfix: 修正tcp_synack_options()，避免由于TCP选项空间原因导致禁用的timestamp出现在连接上。
+*2010.5.16 bugix: 修正ＴＣＰ MD5 (RFC2385) 支持。
+*2010.5.5 新功能：为使用固定端口号的程序预留端口号：引入 /proc/sys/net/ipv4/ip_local_reserved_ports 允许用户配置预留端口号范围。

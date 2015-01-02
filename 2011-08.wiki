@@ -1,0 +1,135 @@
+
+= RHEL5 =
+== 无更新  ==
+
+
+= RHEL6 =
+== 2.6.32-131.6.1 =&gt; 2.6.32-131.12.1 ==
+
+按惯例，值得留意的标蓝了： 
+
+*[netdrv] be2net: clear intr bit in be_probe() (Ivan Vecera) [726308 722596] 
+*<span style="color: rgb(0, 0, 255);">[mm] hold the page lock until after set_page_stable_node (Andrea Arcangeli) [726095 683658]
+</span>
+*[netdrv] be2net: remove certain cmd failure logging (Ivan Vecera) [725329 719304] 
+*[net] nl80211: missing check for valid SSID size in scan operation (Stanislaw Gruszka) [718157 718158] {CVE-2011-2517} 
+*[net] bluetooth: l2cap and rfcomm: fix 1 byte infoleak to userspace. (Thomas Graf) [703022 703023] {CVE-2011-2492} 
+*[net] inet_diag: fix validation of user data in inet_diag_bc_audit() (Thomas Graf) [714540 714541] {CVE-2011-2213} 
+*[fs] proc: restrict access to /proc/PID/io (Oleg Nesterov) [716829 716830] {CVE-2011-2495} 
+*[fs] validate size of EFI GUID partition entries (Anton Arapov) [703029 703030] {CVE-2011-1776} 
+*<span style="color: rgb(0, 0, 255);">[fs] ext4: Fix max file size and logical block counting of extent format file (Lukas Czerner) [722568 722569] {CVE-2011-2695}
+</span>
+*[virt] kvm: Disable device assignment without interrupt remapping (Alex Williamson) [716306 711504] {CVE-2011-1898} 
+*[virt] iommu-api: Extension to check for interrupt remapping (Alex Williamson) [716306 711504] {CVE-2011-1898} 
+*[netdrv] r8169: fix Rx checksum offloading bugs (Ivan Vecera) [723807 635596] 
+*[netdrv] be2net: changes for BE3 native mode support (Ivan Vecera) [723820 695231] 
+*[virt] ksm: fix race between ksmd and exiting task (Andrea Arcangeli) [710340 710341] {CVE-2011-2183} 
+*[kernel] proc: signedness issue in next_pidmap() (Jerome Marchand) [697824 697825] {CVE-2011-1593} 
+*[net] bluetooth: Prevent buffer overflow in l2cap config request (Jiri Pirko) [716809 716810] {CVE-2011-2497} 
+*[fs] NLM: Don't hang forever on NLM unlock requests (Jeff Layton) [709548 709549] {CVE-2011-2491} 
+*<span style="color: rgb(0, 0, 255);">[fs] NFS: Fix NFSv3 exclusive open semantics (Jeff Layton) [719925 694210]
+</span>
+*[fs] GFS2: Incorrect inode state during deallocation (Steven Whitehouse) [714982 712139] 
+*[virt] KVM: Fix register corruption in pvclock_scale_delta (Avi Kivity) [719910 712102] 
+*[netdrv] ehea: Fix memory hotplug oops (Steve Best) [720914 702036] 
+*<span style="color: rgb(0, 0, 255);">[net] Fix memory leak/corruption on VLAN GRO_DROP (Herbert Xu) [695175 695176] {CVE-2011-1576}
+</span>
+*[md] Fix resync hang after surprise removal (James Paradis) [719928 707268] 
+*GFS2: make sure fallocate bytes is a multiple of blksize (Benjamin Marzinski) [720863 695763] {CVE-2011-2689} 
+*[kernel] Prevent rt_sigqueueinfo and rt_tgsigqueueinfo from spoofing the signal code (Oleg Nesterov) [715521 690033] {CVE-2011-1182} 
+*[redhat] config: enable parallel port printer support (Aristeu Rozanski) [713827 635968] 
+*[scsi] cciss: Annotate cciss_kdump_soft_reset and cciss_sent_reset as __devinit (Tomas Henzl) [715397 698268] 
+*<span style="color: rgb(0, 0, 255);">[scsi] cciss: Don't wait forever for soft reset to complete, give up after awhile (Tomas Henzl) [715397 698268]
+</span>
+*[scsi] cciss: use cmd_alloc not cmd_special_alloc for the kdump soft reset command (Tomas Henzl) [715397 698268] 
+*[scsi] cciss: do not use bit 2 doorbell reset (Tomas Henzl) [715397 698268] 
+*[scsi] cciss: do not attempt PCI power management reset method if we know it won't work (Tomas Henzl) [715397 698268] 
+*<span style="color: rgb(0, 0, 255);">[scsi] cciss: increase timeouts for post-reset no-ops (Tomas Henzl) [715397 698268]
+</span>
+*<span style="color: rgb(0, 0, 255);"> [scsi] cciss: remove superfluous sleeps around reset code (Tomas Henzl) [715397 698268]
+</span>
+*<span style="color: rgb(0, 0, 255);"> [scsi] cciss: do soft reset if hard reset is broken (Tomas Henzl) [715397 698268]
+</span>
+*[scsi] cciss: clarify messages around reset behavior (Tomas Henzl) [715397 698268] 
+*<span style="color: rgb(0, 0, 255);">[scsi] cciss: increase time to wait for board reset to start (Tomas Henzl) [715397 698268]
+</span>
+*[scsi] cciss: factor out irq_request code (Tomas Henzl) [715397 698268] 
+*[scsi] cciss: factor out scatterlist allocation functions (Tomas Henzl) [715397 698268] 
+*[scsi] cciss: factor out command pool allocation functions (Tomas Henzl) [715397 698268] 
+*<span style="color: rgb(0, 0, 255);">[scsi] cciss: use new doorbell-bit-5 reset method (Tomas Henzl) [715397 698268]
+</span>
+*<span style="color: rgb(0, 0, 255);"> [scsi] cciss: wait longer for no-op to complete after resetting controller (Tomas Henzl) [715397 698268]
+</span>
+*<span style="color: rgb(0, 0, 255);">[scsi] cciss: do a better job of detecting controller reset failure (Tomas Henzl) [715397 698268]
+</span>
+*[scsi] hpsa: do not attempt PCI PM reset if we know it will not work (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: remove superfluous sleeps around reset code (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: do soft reset if hard reset is broken (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: clarify messages around reset behavior (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: factor out irq request code (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: factor out cmd_pool allocation functions (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: do not use bit 2 doorbell reset, it causes NMIs (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: wait longer for no-op to complete after resetting controller (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: use new doorbell-bit-5 reset method (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: adjust timing of post-reset sleeps (Tomas Henzl) [715397 698268] 
+*[scsi] hpsa: do a better job of detecting controller reset failure (Tomas Henzl) [715397 698268] 
+*[fs] GFS2: force a log flush when invalidating the rindex glock (Benjamin Marzinski) [717018 702263] 
+*[virt] xen: bump memory limit for x86_64 domU PV guest to 128Gb (Igor Mammedov) [716539 669739]
+
+== RHEL6 kernel over RHEL5 ==
+我们还没同步以上Redhat变化，但我们的内核有一些从社区最新内核中的针对ext4文件系统的修正和性能优化补丁：
+<pre>http://wiki.ops.aliyun-inc.com/index.php/RHEL6_kernel_over_RHEL5</pre>
+
+=Upstream=
+3.0.4，3.1-rc4发布。
+
+= 文章摘要 =
+==Re: RFD: x32 ABI system call numbers==
+　　http://www.linuxtoday.com/developer/2011083101341OPKNSM
+
+　　大神用犀利的语言阐述了在64位系统上x32功能的设计目的，绝不是兼容，而是：
+#可以使用新的x86-64寄存器，以及改进的新调用约定（calling convention）等等。
+#更快的系统调用。
+#更小的内存footprint（因为32-bit指针和long类型更短的原因）。　　
+==Kernel Log: X Server 1.11, new kernel maintenance strategy==
+　　http://www.h-online.com/open/features/Kernel-Log-X-Server-1-11-new-kernel-maintenance-strategy-1333210.html
+
+　　显示部分的变化，我们并不是很关心。但long term内核维护策略的变化却是值得注意：Greg KH提议了新的策略，经过一些讨论，最终的结论大致上每年选择一个内核进行long term支持，维护周期是一年。这样，最多需要同时维护两个long term内核，内核的选择也不再以时间为唯一考虑因素，会更多地倾听用户（比如发行版厂商等）的需要。另外，Greg KH计划6个月内结束2.6.32的维护窗口，但Willy Tarreau表示愿意在６个月之后继续维护。
+==Ceph Advances Open Source Distributed Filesystem to the Cloud==
+　　http://www.datamation.com/open-source/ceph-advances-open-source-distributed-filesystem-to-the-cloud.html
+
+　　Ceph的创始人Sage Weil认为在大多数文件系统中的元数据（metadata）层都不能很好地适应大规模的应用环境，他考察过开放源码的GFS和Lustre。Ceph的分为三层：POSIX接口层，分布式块存储层、RESTful接口层。最后，DreamHost的Ben Cherian表示"We've been working on Ceph for 8 years with no revenues attached to it, we really do believe in the idea that storage should be scalable and storage is the basis of everything that's on the Internet."，牛吧，特别注意是“everything that's on the Internet”。
+
+==SKB fragment lifetime tracking==
+　　http://lwn.net/Articles/452866/
+
+　　在2011-04的月报对LFS的介绍中，我们讨论过“stable pages”，这个功能的目的在于防止正在写入的页面被中途修改。但stable pages的功能只限于块I/O这一层面。同样，在网络子系统上我们也类似的需求，防止在发送过程中的页面被中途修改。但网络子系统上要更为复杂一些，例如，因为网络或者对方主机的原因确认到达的晚了一些，而又刚好在重传数据时得到了确认。这时协议栈会把通知应用程序这个数据已经发送完成，但其实重传还在驱动程序里在执行。为了避免这个问题，内核在skb(协议栈内部使用的表示缓冲的数据结构)加入了针对frags的引用计数机制。而且也对kernel_sendpage()增加了一个参数以接口利用这个功能。［注：这里举的例子其实并不合适，因为即使出现重传错误数据的情况，也不会影响双方数据连接的一致性，因为校验和会发现这种错误，退一万步讲，即使校验和漏过了这种错误，TCP的序号检查也不会让重传的数据覆盖掉旧数据］
+
+　　我们已经有了blktrace，什么时候能有skbtrace呢？
+==Network transmit queue limits==
+　　http://lwn.net/Articles/454390/
+
+　　又是Google的补丁。由于性能的原因，在网络子系统上各种cache八仙过海各显神通：有上层协议栈的、有用于流量整形的，有驱动里的等等。缓冲改善了吞吐率，却降低了延迟，这会使Google的查询响应速度下降进而影响用户体验，为此Google在不同方向上的做了不少的努力，例如之前的提高初始拥塞窗口的提案。现在Google也提交了一个新的补丁：动态发送队列长度（DQL）。这个补丁的关键之处在于两点：(1)根据字节数限制发送队列长度，而不是包的数量；(2)根据系统的负载影响决定最大发送队列长度。社区对这个补丁没有太大的争议，唯一值得讨论的地方是如果能做到尽量不修改驱动程序就达到目的就更好了。
+
+==Transcendent memory in a nutshell==
+　　http://lwn.net/Articles/454795/
+
+　　上次我们介绍了clean cache，而clean cache其实是作为Transcendent memory（tmem）机制一部分（前端）出现的。这篇文章详细地解说了tmem的前世今生：除了我们以前介绍过的clean cache、front swap、zcache，这次又有一个新的东东登场：RAMster。简单来说，这个东西可以把页面“交换”到远程机器，然后在需要也读取回来，如果网络速度快于磁盘速率的话，收益还是相当可观的。看起来，tmem的未来会是百花齐放的局面了。
+
+=其他=
+*Red Hat sets up RHEL 7 discussion forum，虽然还没有具体的发布计划和新功能列表，但Redhat的CEO表示RHEL5RHEL6之前的3年半的发布间隔太长了，因而有人预计RHEL7会在2013年初之前发布。 
+　　http://www.h-online.com/open/news/item/Red-Hat-sets-up-RHEL-7-discussion-forum-1334292.html
+*News from VMWorld 2011 and Beyond，VMware/Redhat/Oracle/Citrix各显其能，最有意思的是PostgreSQL也在虚拟化他们的数据库，听说我们也在做类似的事情，也许可以参考借鉴一下社区的想法。
+　　http://www.linux.com/news/enterprise/cloud-computing/490918-news-from-vmworld-2011-and-beyond
+*KQ ZFS Linux Is No Longer Actively Being Worked On，这个实际上旧闻了，不过我刚看到。LLNL仍然在继续Native ZFS的开发。
+　　http://www.phoronix.com/scan.php?page=news_item&px=OTU1NQ
+*New Lustres released，Lustres 2.0.0发布
+　　http://www.linux.com/news/enterprise/storage/355434-new-lustresnreleased
+*On a New Road，Java之父离开Google，我怎么觉得他到的这家新公司可能有军方背景呢？
+　　http://nighthacks.com/roller/jag/entry/i_ve_moved_again
+*SCO vs Linux: it's over，SCO的上诉终于被驳回了，UNIX copyright的故事结束了，Android的才刚刚开始，是不是？
+　　http://www.h-online.com/open/news/item/SCO-vs-Linux-it-s-over-1333900.html
+*Hortonworks Taking Hadoop to Next Level
+　　http://perspectives.mvdirona.com/2011/08/17/HortonworksTakingHadoopToNextLevel.aspx
+*FreeBSD 9.0 Goes Into Beta
+　　http://www.phoronix.com/scan.php?page=news_item&px=OTczMg

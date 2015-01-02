@@ -1,0 +1,135 @@
+
+=Redhat=
+==RHEL5==
+无更新 
+== RHEL6  ==
+
+KVM的变化占大多数，值得留意的已经标红了： 
+
+*三 2月 02 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.18.1.el6]
+
+#[netdrv] ixgbe: make sure FCoE DDP user buffers are really released by the HW (Frantisek Hrbata) [674002 617193] 
+#[netdrv] ixgbe: invalidate FCoE DDP context when no error status is available (Frantisek Hrbata) [674002 617193] 
+#[netdrv] ixgbe: avoid doing FCoE DDP when adapter is DOWN or RESETTING (Frantisek Hrbata) [674002 617193] 
+#[fcoe] libfc: remove tgt_flags from fc_fcp_pkt struct (Mike Christie) [666797 633915] 
+#[fcoe] libfc: use rport timeout values for fcp recovery (Frantisek Hrbata) [666797 633915] 
+#[fcoe] libfc: incorrect scsi host byte codes returned to scsi-ml (Mike Christie) [666797 633915] 
+#[scsi] scsi_dh_alua: fix overflow in alua_rtpg port group id check (Mike Snitzer) [673978 670572]
+
+*五 1月 28 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.17.1.el6]
+
+#[s390x] kdump: allow zfcpdump to mount and write to ext4 file systems (Amerigo Wang) [661667 628676] 
+#[scsi] qla2xxx: Properly set the return value in function qla2xxx_eh_abort (Chad Dupuis) [664398 635710] 
+#[scsi] qla2xxx: Drop srb reference before waiting for completion (Chad Dupuis) [664398 635710] 
+#[virt] KVM: VMX: Really clear cr0.ts when giving the guest ownership of the fpu (Avi Kivity) [658891 645898] 
+#[virt] KVM: SVM: Initialize fpu_active in init_vmcb() (Avi Kivity) [658891 645898] 
+#[virt] KVM: x86: Use unlazy_fpu() for host FPU (Avi Kivity) [658891 645898] 
+#[virt] KVM: Set cr0.et when the guest writes cr0 (Avi Kivity) [658891 645898] 
+#[virt] KVM: VMX: Give the guest ownership of cr0.ts when the fpu is active (Avi Kivity) [658891 645898] 
+#[virt] KVM: Lazify fpu activation and deactivation (Avi Kivity) [658891 645898] 
+#[virt] KVM: VMX: Allow the guest to own some cr0 bits (Avi Kivity) [658891 645898] 
+#[virt] KVM: Replace read accesses of vcpu-&gt;arch.cr0 by an accessor (Avi Kivity) [658891 645898] 
+#[virt] KVM: VMX: trace clts and lmsw instructions as cr accesses (Avi Kivity) [658891 645898]
+
+*一 1月 24 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.16.1.el6]
+
+#[net] ipsec: fragment locally generated tunnel-mode IPSec6 packets as needed (Herbert Xu) [670421 661113] 
+#<span style="color: rgb(255, 0, 0);">[net] tcp: Increase TCP_MAXSEG socket option minimum to TCP_MIN_MSS (Frantisek Hrbata) [652510 652511] {CVE-2010-4165}</span> 
+#[perf] perf_events: Fix perf_counter_mmap() hook in mprotect() (Oleg Nesterov) [651672 651673] {CVE-2010-4169} 
+#[md] dm mpath: revert "dm: Call blk_abort_queue on failed paths" (Mike Snitzer) [658854 636771] 
+#[x86] UV: Address interrupt/IO port operation conflict (George Beshers) [662921 659480] 
+#<span style="color: rgb(255, 0, 0);">[mm] guard page for stacks that grow upwards (Johannes Weiner) [666796 630562]</span> 
+#[scsi] enable state transistions from OFFLINE to RUNNING (Mike Christie) [660590 643237] 
+#[scsi] set queue limits no_cluster for stacked devices (Mike Snitzer) [662050 658293] 
+#<span style="color: rgb(255, 0, 0);">[mm] Out-of-memory under memory cgroup can call both of oom-killer-for-memcg and oom-killer-for-page-fault (Larry Woodman) [661732 592879]</span> 
+#[scsi] libfc: possible race could panic system due to NULL fsp-&gt;cmd (Mike Christie) [662049 638297] 
+#<span style="color: rgb(255, 0, 0);">[kernel] exec: copy-and-paste the fixes into compat_do_execve() paths (Oleg Nesterov) [627811 625695] {CVE-2010-4243} </span> 
+#[kernel] exec: make argv/envp memory visible to oom-killer (Oleg Nesterov) [627811 625695] {CVE-2010-4243} 
+#[virt] virtio: console: Send SIGIO in case of port unplug (Amit Shah) [652720 624628] 
+#[virt] virtio: console: Send SIGIO on new data arrival on ports (Amit Shah) [652720 624628] 
+#[virt] virtio: console: Send SIGIO to processes that request it for host events (Amit Shah) [652720 624628] 
+#[virt] virtio: console: Reference counting portdev structs is not needed (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Add reference counting for port struct (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Use cdev_alloc() instead of cdev_init() (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Add a find_port_by_devt() function (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Add a list of portdevs that are active (Amit Shah) [662721 628805] 
+#[virt] virtio: console: open: Use a common path for error handling (Amit Shah) [662721 628805] 
+#[virt] virtio: console: remove_port() should return void (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Make write() return -ENODEV on hot-unplug (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Make read() return -ENODEV on hot-unplug (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Unblock poll on port hot-unplug (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Un-block reads on chardev close (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Check if portdev is valid in send_control_msg() (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Remove control vq data only if using multiport support (Amit Shah) [662721 628805] 
+#[virt] virtio: console: Reset vdev before removing device (Amit Shah) [662721 628805] 
+#[fs] Fix nfsv4 client lock reclaim behaviour (Sachin Prabhu) [661730 638269] 
+#[scsi] scsi_dh_alua: Handle all states correctly (Mike Snitzer) [659610 636994] 
+#[kernel] execve: improve interactivity and respond to SIGKILL with large arguments (Dave Anderson) [661731 629178] 
+#[virt] xen: handle events as edge-triggered (Andrew Jones) [661737 550724] 
+#[virt] xen: use percpu interrupts for IPIs and VIRQs (Andrew Jones) [661737 550724]
+
+*日 1月 23 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.15.1.el6]
+
+#<span style="color: rgb(255, 0, 0);">[net] bonding: prevent oopsing on calling pskb_may_pull on shared skb (Andy Gospodarek) [671342 665110]</span>
+
+== Other ==
+
+我们以前提到过RHEL6的内核发布是完整的一砣代码，不像以前RHEL5那样是标准内核再加一系列补丁。现在，社区里最终也注意到Redhat发布策略的变化了。下面的新闻链接：
+
+http://lwn.net/Articles/430098/
+
+后面comments挺有意思：可以看出Redhat确实感觉到了Oracle的山寨Linux(Unbreakable Linux)的压力。
+
+    Yes, I have asked why they have made this change. I tracked down and interrogated 
+  several Red Hat engineers on this issue, and while they were very reticent to speak
+  about it, I discovered the following things:
+  - It is not about Centos.
+  - The primary motivation was to make it harder for Oracle Enterprise Linux to 
+    repackage the work that Red Hat do.
+  - The kernel tarball inside the srpm is created from a git tree that is only 
+    accessible to Red Hat engineers.
+  - This change to the way that kernels are dealt with inside Red Hat has angered
+    and frustrated engineers who work on the product. Employees of the company are
+    Not Happy.
+  - The orders to do this, to make it harder to rebuild the kernel with and without
+    patches, and to make it harder to extract specific patches from the Red Hat kernel
+    came from the top. This is with the knowledge of, and by the order of, the CEO: 
+    Jim Whitehurst.
+  - There is a web interface (somewhere!) that is available that will allow you to 
+    specifically omit specific patches and download a new kernel. This is a clunky web 
+    front end to the git tree.
+  - An Oracle engineer I interviewed on this matter greeted this news with 
+    in-credulousness, and quickly got out his notebook so he could provide me with links
+    to the various public git trees that oracle maintains of their kernels, and showed 
+    me where I could download them from.
+
+总结一下，SE表示不爽，不明真相的人民群众表示可以理解，没有压力。
+
+=Upstream=
+*H-online陆续发布了几篇关于2.6.38新功能的新闻（目前已经是rc8了，离正式发布恐怕不远了），因为还没正式发布，奈不住的同学们可先预习：
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-1-Graphics-1176900.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-2-File-systems-1192694.html
+**http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-3-Network-drivers-and-infrastructure-1197480.html
+*据phoronix小道消息，fedora16和unbutu11.10都在考虑是不是使用btrfs作为主文件系统，莫非btrfs的时代要提前来临了？  http://www.phoronix.com/scan.php?page=news_item&px=OTE0Nw
+*proc文件系统是观察Linux运行情况的重要途径，但可惜没有什么权威的文档，要想深入了解只有看内核代码。这里有贴简单的文档，聊胜于无吧：  http://www.petur.eu/blog/?p=320
+=Other=
+*FreeBSD 8.2/7.4发布
+
+=Changelogs=
+==net-2.6.git net/{ipv4,core}==
+*5aca1a9e880e06bb7e5fd553a86a330ae7e218b5 [bugfix] core:__hw_addr_del_multiple()的行为与文档不符，addr_type=0时应为通配符。
+*c24f691b56107feeba076616982093ee2d3c8fb5 [bugfix] tcp:计数器undo_retrans在某些条件下会被不正确的增加或者减少，例如在undo阶段，如果我们没有收到重传报文，而是收到了若干DSACK ACK。
+*91035f0b7d89291af728b6f3e370c3be58fcbe1b [bugfix] tcp:解决了最近一个优化inet_twsk_deschedule()函数导致的竞界问题。
+*d11327ad6695db8117c78d70611e71102ceec2ac [bugfix] arp:让NETDEV_NOTIFY_PEERS得以无条件处理，当NETDEV_UP/NETDEV_CHANGEADDR发生时无条件发送“免费ARP”，帮助虚拟机迁移时的通知。
+*ca6b8bb097c8e0ab6bce4fa04584074dee17c0d9 [compat] ipv4:Support compat SIOCGETVIFCNT ioctl in ipv4.
+
+==linux-2.6.git core subsystems==
+===mm===
+*2876592f231d436c295b67726313f6f3cfb6e243 [improve] mm:vmscan:在没有指定__GFP_NOREPEAT，如果已经完整地扫描过一轮LRU表，没有回收到页面，就停止reclaim/page compaction。
+*8493ae439f7038b502df1d687e61dde54c27ca92 [improve] memcg:在试图分配huge page时失败，不OOM，而是试着分配普通页。
+*fdf4c587a793ba87935e38e7f25a9540bc9a7b95 [improve] mlock:不再检查VMA的protection标志（除PROT_NONE）外。
+
+===kernel===
+*6d83f94db95cfe65d2a6359cccdf61cf087c2598 [bugfix] genirq: 删除一个调试功能，这个功能要求在irq handler注册就调用这个handler，这个行为涉及到一系列微妙的问题，最简单粗暴的方式就是先去掉这个功能。
+*7576958a9d5a4a677ad7dd40901cdbb6c1110c98 [improve] workqueue: 当rescuer线程退出gcwq时，唤醒一个worker线程，以改进workqueue的并发度。这些术语可以参考内核源代码中关于新workqueue的文档，还算不错哦。
+*f1a06390d013244e721372b3f9b66e39b6429c71 [improve] genirq: 防止任务迁移时发生中断风暴。

@@ -1,0 +1,273 @@
+=鸣谢=
+本期内容较多，特别感谢首席审稿师黄江伟同学：）的bugfix，还有马涛（伯瑜）、沙正菊（含黛）、秦承刚（承刚）同学的支持。
+
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.16.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.13.1.el5.src.rpm
+
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.16.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.9.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.5.2.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.9.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.6发布
+
+==文件系统与存储==
+*btrfs。btrfs的snapshot功能已经存在相当长的一段时间了，但对snapshot做增量备份并不容易做到。现在btrfs引入了send/receive功能可以对两个snapshot做对比得到差异并且保存下来，它对snapshot做增量备份和原子恢复时都会很有用，这个功能也去掉了不能在子卷之间做文件克隆的限制。类似的功能早已在ZFS中存在了。另外，Btrfs现在也可以对“子卷”做配额（quota）限制了。
+*ext4。ext4修改了保存配额信息的形式，原来保存于普通文件中而现在保存于隐藏的inode中，这些隐藏的inode保存于额外的超级块字段中。这个修改也使得这个功能成为了ext4的“第一类功能”，据马涛（伯瑜）同学小道消息:)， 所谓“第一类功能”很可能指的是无条件启用的功能。
+*封堵“目录连接”漏洞。将/tmp目录修改为一个符号连接／硬连接，将其定向到指定目录，然后攻击者通过解析临时文件获取敏感信息，这种攻击方式恐怕已经是地球人都知道（好吧，恭喜你现在已经是地球人了）的常见攻击手段了。Kees Cook观察到这种目录在绝大多数发行版中都会设置sticky标志，因此，他引入了一个功能开关，在打开时，只在以下任一条件满足时才会去“跟随目录连接”（follow directory link）：连接目标也是一个“sticky”可写目录，或者符号连接拥有者（owner）与跟随者(follower)的UID匹配、目录拥有者与符号连接拥有者的UID匹配。Sticky标志可能有些陌生，那么，SUID有印象没？
+*其他
+**提供接口让用户空间通知内核磁盘分区的大小有所变化。
+**DM层增加处理RAID10的能力。
+**可以使用NFS/NBD作为swap目标。
+**彻底告别pdflush线程。
+**XFS性能优化。
+
+==网络子系统==
+*TCP small queues，这个以前我们介绍过，不再多说，参见[[内核月报2012-07#TCP small queues|内核月报2012-07]]
+*TCP fast open，内核包括客户端支持，服务器端的支持计划会在3.7中加入，这个也介绍过了，参见[[内核月报2012-08#TCP Fast Open: expediting web services|内核月报2012-08]]
+*其他
+**bnx2x/r8169驱动更新。
+**引入User-space infrastructure for connection tracking helpers，简单说，以后我们也许可以在用户空间写7层的netfilter过滤模块了，听上去很炫～
+**删除IPv4的路由缓存。因此，路由查找会直接进入FIB trie数据结构，这避免了缓存带来的复杂GC问题和DDOS攻击隐患，而且性能也更具”可预测性“。这个工作要比表面上看上去的要繁复得多，几乎持续了两年的时间。
+
+==硬件平台与体系结构==
+*D3deep状态支持。Linux现在可以支持D3deep状态的休眠了，这是一种可以让指定PCIe设备完全断电的电源管理状态。目前，libata子系统可以让指定ATA端口进入这种状态，这个功能用于一种称为ZPODD（Zero-Power Optical Disk Drive）的技术上。
+*虚拟化。支持IOMMU Group，改善了使用I/O硬件加速技术（Intel VT-d、AMD-Vi）的Guest的隔离性，它也是VFIO（Virtual Function I/O）用户空间驱动程序框架的基础（主要用于KVM），后者可以将一个PCI/PCIe设备直接分配给某个guest，达到访问设备时的低延迟／高吞吐目标，并且对于host没有风险。QEMU上的VFIO支持仍处于开发中。KVM对中断处理做了一些优化，Xen也可以使用mcelog做硬件故障日志了，sysfs还提供了一个新接口使Xen可以关闭指定处理器。
+*其他
+**perf。支持Intel Nehalem 和 Sandy Bridge处理器上PMU uncore events支持，这些事件可以得到一些与processor core无关socket级的事件，比如LLC miss, Page Table Misses等。
+**使用AVX指令优化x86_64上的crypo操作，个别操作可以提升30% - 50%。
+**MIPS: 增加 Loongson 1B支持。
+
+==基础系统==
+*Hybrid sleep。3.6内核的新功能"Suspend to Both"可以让休眠恢复速度提高很多，这个功能其实已经在Windows／MacOS中存在一段时间了：休眠时同时将数据保存在内存和磁盘中，在恢复时，如果内存中的数据可用就直接使用之，如果不可用（例如笔记本电池电力用光了），就从磁盘上重新加载这些数据。这种方法可以做到与从Suspend-to-RAM (ACPI S3)恢复相当的速度。在一台稍旧的250GB硬盘的机器上的测试表明，Suspend to Both可以正常工作，但进入休眠状态它花了16秒，这是Suspend-to-RAM的4倍，但符合Suspend-to-Disk的预期。使用方法是：
+<pre>
+echo suspend > /sys/power/disk
+echo disk > /sys/power/state
+</pre>
+*memcg增强。新实现一个controller用于控制HugeTLB分配，它用于限制memcg内的HugeTLB使用数量，也是通过page fault达到限制的目标。因为HugeTLB不支持自动页面回收，如果超过了限制，相应进程就会接收到SIGBUS信号，当然这是假定了应用程序自己知道它应该使用多少HugeTLB等知识。
+*其他
+**改进随机数生成机制。
+**改进引导协议。这样在EFI环境下，bootmanager得到了简化，也赢得了更快的引导速度。
+**优化localmodconfig
+**uhid（用户空间的HID驱动程序）支持。
+
+==材料来源==
+*LWN
+#http://lwn.net/Articles/507852/
+#http://lwn.net/Articles/508790/
+#http://lwn.net/Articles/509433/
+*H-Online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-Part-1-Filesystems-and-storage-1672027.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-Part-2-Networking-1697920.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-Part-3-Architecture-1708541.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-part-4-Drivers-1711060.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-6-Part-5-Infrastructure-1713041.html
+
+=文章摘要=
+==The 2012 Kernel Summit cont.==
+===编译与引导测试===
+*http://lwn.net/Articles/514278/
+
+　　每个版本内核发布之前的引导测试会由该分支的维护者在自己的开发机上完成，例如，Linus和Stephen就会分别测试他们的分支（linux和linux-next）。但因为内核配置的多样性和跨体系结构的问题，这样简单的测试并不是很有效。峰光编写了一个自动测试工具：在Intel OTC，这个工具使用５台机器作为编译机，另外８台机器运行超过1000个KVM虚拟机。首先会在编译机器上以逐个commit的粒度编译，然后分发到KVM虚拟机上引导测试。这套系统正在超过180个内核代码树上运行，可以最多为每个commit测试140种不同的配置，目前这套系统每天大约会引导30000个内核！如果引导失败，会向相应commit的作者发送邮件。据Geert Uytterhoeven反馈，使用这个系统他发现了3.4内核中100以上的引导错误。大家对整个系统的反馈非常积极。的确很COOL。
+
+===合并Android===
+*http://lwn.net/Articles/514901/
+
+　　Android自2010年底从2.6.33分离出去之后又要回归Linux内核社区之内，进展目前很不错，实际上，自3.3以后Android系统已经可以用upstream的内核成功引导了。3.4内核继续合并Android的一些代码，下一步是wakeup_source和Android Gadget driver。此外，staging代码也正在修改为基于Linux代码的。目前还有一些重要功能没有合并到upstream中，例如， ION memory allocator；同时staging状态的代码也还有不少没有准备好合并，例如low-memory killer、ashmem、binder和logger，要么需要调整，要么是在内核已经有了替代方案。但我们已经注意到，不像以前，两个社区的冲突已经得到了大大缓和，Android的开发人员也越来越多的参与到upsteam内核的开发过程中。虽然还有改进的空间，但总的来说，大家对于Android进展给予了相当的肯定。
+
+===ARM64===
+*http://lwn.net/Articles/514062/
+
+　　Catalin Marinas开始了关于ARM 64位架构支持的讨论。除了将aarch64更名为arm64，第二轮的ARM64补丁也汲取了ARM平台之前的经验，它将只提供一个内核二进制image。ARM64有两个目标：一个是嵌入式方向，一个是服务器方向。这意味着我们很可能需要一个ACPI的实现，但目前没有计划，甚至也不确定Microsoft有没有这个计划。通用时钟和通用中断控制器的代码放在drivers目录，它们可以与原有的ARM代码共享使用，但是需要#ifdef，哈哈哈，这最后一句亮了。但对SoC支持的进度因为厂商原因会落后一些。关于device tree binary (DTB)的2MB限制有一些担心，因为有些网卡的firmware blobs已经超过了这个限制，Bergmann注意到我们可以通过加载多个blobs的方法暂时解决这个问题。此外，因为目前ARM64模拟环境没有DMA支持，所以目前的DMA代码实际上是没有经过测试的。此外，还有一些关于ARM big.LITTLE和DMA问题的讨论。有兴趣的同学可以参考一下LWN相应文章，他们和服务器平台关系不大，我就偷懒跳过了，见谅。
+
+===内存管理===
+*http://lwn.net/Articles/516439/
+
+====Improving kernel-memory accounting for memory cgroups====
+*http://lwn.net/Articles/516529/
+
+　　Glauber Costa在这个方向上已经工作了一段时间。他首先介绍了动机：之前可以看作我们将内核内存作为一个单独的“特权memcg”对待，这意味着在有内存压力时，内核内存与正常memcg内的用户空间内存会使用不同回收策略。Glauber已经在TCP内存使用上做了一些工作，他的最终目标是能够在OpenVZ环境下使用不需要打补丁的upstream内核，在OpenVZ环境下，因为无法信任容器内的应用，所以必须精确统计容器内的内存消耗，当然也包括内核内存。接下来他还会关注其他更通用的内核内存“大户”，他以跟踪每个任务的内核栈作为起点，这不但可以跟踪一部分内核内存，也可以作为判断“fork炸弹”的一个依据，而且对于内核的侵入性不强。同时，Glauber也介绍了他关于cgroup-aware slab的想法：大略上说，对于每个对象类型，不同的memcg会有各自的slab pages，也会维护各自的slab metadata。有些抽象，举个例子，不同的memcg内的进程使用dentry时不会从全局global cache中获取，而是从各自memcg内的dentry cache中分配和释放。在功能逻辑上，这就彻底杜绝了某个组可能大量占据另一个组内存的可能。还有一些关于如何统计页表内存，通用memcg分配的讨论，LWN语焉不详，暂且略过吧。
+
+　　关于如何使用这些统计数字，现在的统计是这样的：提供两个计数，一个是内核内存的专门计数（memory.kmem.usage_in_bytes），还有一个是内核与用户空间使用的内存合计：（memory.usage_in_bytes），这种实现允许有以下三种用法：
+*memory.kmem.limit_in_bytes == unlimited: 即用户不关心内核内存的使用情况
+*memory.kmem.limit_in_bytes < memory.limit_in_bytes: 精确限制内核内存使用情况
+*memory.kmem.limit_in_bytes >= memory.limit_in_bytes: 只关心总内存使用情况
+
+　　虽然Glauber认为这种方案优于分别统计的方案，但Michal Hocko指出这使得OOM决策变得比较困难，可能过早地触发OOM killer。
+
+====Kernel-memory shrinking====
+*http://lwn.net/Articles/516531/
+
+　　Han Ying发起了这个讨论，她提出因为Glauber Costa所做的一系列工作，她的per-cgroup slab shrinker功能也可能变得有必要起来，因为这可以让回收某个组的内存更加容易从而避免影响其他组。在了解了这个功能的实现细节之后，大家意识到这个功能与Dave Chinner的NUMA-aware shinker冲突，并且怀疑是不是后者应该先实现出来。Han Ying提出她其实最关注dentry的回收问题，因为dentry持有inode的引用，继而将引用效应传递到page cache上，如果可以回收掉无用的dentry，就可以释放一连串的内核内存。不过，Glauber指出释放dentry只是让inode变成“可释放”的，释放inode还需要另一个slab shrinker。最不幸的还是Dave Chinner的补丁仍然没有达到接近完成的状态，并且可能有难产的风险。
+
+　　下一个话题转移到——是否需要在合并per-cgroup slab shrinker之前合并Glauber的补丁'''（？）'''。虽然有些怀疑的声音，Glauber指出即使在没有per-cgroup slab shrinker的条件下，他的补丁已经在有些条件下对用户已经有所帮助了，并且他觉得这个功能恐怕需要一个演进的过程，以逐步适应各种应用场景。大家认可的一个结论是先合并Glauber的补丁，之后再决定是否合并Han Ying的补丁。
+
+====Improving memory cgroups performance for non-users====
+*http://lwn.net/Articles/516533/
+
+　　继４月的LSF/MM之后，Mel Gorman再次指出memcg的性能代价高于预期，这次他拿出了一些性能测试数据：一个测试表明page fault的时间中有6%消耗在memcg代码中，另一个测试表明则更高，达15%。他解释说，这个差异可能源于cache冲突。
+
+　　虽然可以通过编译时关闭memcg或者内核引导参数关闭memcg规避掉，但终究不是完美方案。目前的实现是，如果打开memcg，所有的内存其实是记在“根组”中的，这是性能代价的主要来源。Glauber Costa指出我们可以在创建第一个memcg之后才做相应的统计计算，这意味着在创建第一个组时需要复制一些统计数字，有些麻烦但肯定能够做到的。
+　　
+
+====Memory-management performance topics====
+*http://lwn.net/Articles/516534/
+
+　　Christoph Lameter指出在HPC(高性能计算)场合下，越来越多的应用程序为了追求性能而采用跳过内核的设计，即不做系统调用等，比如网卡上的zero copy技术，类似的技术也在向ＳＳＤ领域转移；甚至期望有限制内核只在某几个处理器上运行的能力，这样可以在其他处理器专门运行用户空间代码。内核提供的越来越多的功能有时反而造成了更多的干扰，比如即使在运行时关闭memcg，但代码尺寸仍然有所增大，随之扩大的cache footprint，对应用的性能影响也越发可观起来。
+
+　　Andi Kleen提出目前1TB内存机器的价格已经滑落到可以接受的程度了。但内核遇到一些scalability的问题，主要还是mutex争用的原因，PeterZ指出可能是mutex本身的不公平特征导致的大延迟现象，ticket spinlock应该是公平的，但目前还没有足够的数据证明这一点。Andi表示不久后他会公开他的benchmark工具，他觉得问题在于内核在这个地方没有恰当“批处理操作”导致的，例如在加锁之后只回收了一个已经不映射了的page，而这时如果可以一次回收多个页面就以避免上述问题。
+
+　　THP，Andi也指出因为缺少zero page导致恶化cache footprint，影响了THP在某些应用场景下的性能。这个后面还有砣文章详细介绍。
+
+====Hierarchical reclaim for memory cgroups====
+*http://lwn.net/Articles/516535/
+
+　　memcg有两种limit，hardlimit是memcg内的应用无法超过的，而在没有全局内存压力时，memcg内的应用是可以超过softlimit的。那么，在被迫要回收内存时，选择超过softlimit的memcg进入回收就是一个很直观的选择了。但如果混合了hierarchical memcg之后，问题就不再那么简单，想象以下一种memcg配置场景：
+<pre>
+         root
+	/ | \
+       A  B  C
+      / \
+     A1 A2
+</pre>
+　　在有全局内存压力时，A1和A2组都超过了softlimit，但组A超过时，这时应该扫描A的子组。但最坏情况是A的softlimit小于A1和A2的softlimit之和时怎么办？目前还没有完全令人满意的答案，有两种建议方案：
+
+#如果任何子组超过softlimit，就从中回收之并且不再遍历其子组。
+#如果所有子组都没有超过softlimit，就按比例从子组中回收内存。
+
+　　无论是哪种方法，都有不足之处，革命尚未成功，同学仍需努力。
+
+====Reclaiming mapped pages====
+*http://lwn.net/Articles/516536/
+
+　　这个问题其实淘宝内核组已经遇到过了。
+
+　　症结在于通过mmap()映射上来的文件页面，内核无法知道这些页面的访问频率——问题源于在内核里对于每个页面都有一个“已访问过”标志位。在内核回收页面时判断一个页面在page fault之后是否被访问过，只能通过检查这个标志做决策。现在的行为，内核假定这些“已访问”页面比较重要，内核优先回收其他页面。这种方式在多数情况下可以工作的很好，因为mmap()上来的页面绝大多数都是可执行的代码，而且它们的数量也不多。
+
+　　但有时这个假定是错误的：有些应用会一次映射大量内存页面上来（即从数量上破坏了上面的假定），例如，BT客户端可能因为要计算一个GB级大小文件的校验和而逐段映射大块内存。面对这种负载，上面介绍的内存回收算法就抓瞎了，大多数映射上来的页面都是“只用一次（ used once）”的，极端情况下，页面回收机制会导致系统停滞下来数秒。“Used-once”检测功能可以用来做到快速回收这些页面。
+
+　　Johannes Weiner更是描述了另一种悲剧的数据库场景：数据库反复访问一小块映射上来的页面——数据库索引，每次访问之后再映射上来许多大块数据页面。这导致了数据库索引被“踢出”内存，下次访问时必须从磁盘再次读出这些索引，从而使得数据库索引也被当作是“Used-once”页面，而且这也很可能破坏了预读的效果。Johannes的想法是在回收页面时不仅仅只考虑“已访问位”，还要顾及“映射页面”的数量，如果这种页面数量很大，也要启动对它们的回收过程。
+
+　　问题仍未完全解决，但Johannes已经在路上了。
+
+====Volatile ranges====
+*http://lwn.net/Articles/516537/
+
+　　我们以前提到过这个，见[[内核月报2012-06#Volatile_ranges_with_fallocate.28.29|内核月报2012-06]]。如果内存紧张，那么内核可以（注意不是优先回收哦）回收特定页面，这些页面上的数据应用可以重新创建。
+
+　　当前方法是使用一个专门的LRU链表保存这些“易回收”页。在有内存压力并且必须回收页面时会先扫描这个LRU链表。Andrea Arcangeli认为没有必要使用单独的LRU链表，只要把这些页面放到匿名LRU链表的尾部即可，但其他人指出如果没有交换分区，那么这种方法就不能工作了。RvR认为并不需要对这种页面做优先回收处理，应该取决于重新创建数据的代价大小，但问题是，内核并不是知道这个代价有多大。反复地将一段内存打开或者关闭volatile属性现在还是比较昂贵的操作，John正在试图做些优化。
+
+　　剩下的讨论主要集中在这个功能的API上：目前是使用fallocate()，但Hugh Dickins认为fadvise()或者madvise()更合适一些（但目前的方法是源于Dave Chinner的建议，而这个补丁开始时是使用fadvise()的，我乐了个去）。再有，在访问已经回收掉页面时目前是会得到zero page的数据，但也许触发一个SIGSEGV或者SIGBUS信号更合适一些。
+
+====Moving zcache toward the mainline====
+*http://lwn.net/Articles/516538/
+
+　　Zcache提供了内存紧张时回收内存的别样方法，此时首先会对内存内容进行压缩，如果仍然无法满足内存容量的请求再写入慢速交换分区。目前Zcache位于staging tree，但有些位处冷宫的意思，大家对它的关注不够。虽然一些论文显示这种方法能够获取不错的效果，但确实也存在不少应用场景下压缩效果并不好，问题是如何确定最优的压缩缓存大小。Arcangeli指出，压缩的数据中可能有热度不同的页面，它们有些应该被写入交换分区更合算一些。但Konrad反馈说他可以解决这些问题，并指出目前Zcache实现存在一些更重要的困难，尤其是Zcache可能意外触发OOM killer。
+
+====Dirty/writeback LRU====
+*http://lwn.net/Articles/516539/
+
+　　我们知道现在的内核已经将LRU链表分割成两个，一个表示匿名物理页LRU，一个表示文件物理页LRU。峰光曾经建议过再次将后者切分成clean LRU和dirty LRU。这种切分并不意味着一定要保持100%的clean和dirty的不变式，这么做的目标仍然是避免不必要的LRU链表扫描操作。例如，某个进程dirty了大量物理页，其他进程在扫描LRU时就可以跳过这个页面了。这种场景在使用memcg的场景下特别常见，因为那时inactive_list可能100%都是dirty页面。但这么做也有一些困难，例如，这样分割的结果会损失掉页面老化信息，使得页面回收算法难于运转，而且目前已经遇到了“匿名LRU”和“文件LRU”的回收比例问题，进一步分割只能使问题更加复杂。
+
+　　但是我们可以增加一个链表专门保存那些置上了PageReclaim标志的物理页（在页面回收算法扫描LRU表时，如果发现在最后一个页面上正在执行磁盘写回操作，就会置上这个标志，并且并不等待I/O完成。在I/O完成后，可以认为这个页面是clean的所以直接会被丢弃。用这个方法回收的页面数量可以通过/proc/vmstat中的计数器nr_vmscan_immediate_reclaim察看）。因为这些页面已经被回收了，所以它们在页面回收操作中只扫描一次就足够了，而且它们的“老化信息”也没有用了。实现这个想法的补丁已经有了，但可惜因为实现这个逻辑需要一个额外标志位空间，而内核的数据结构里已经没有地方了。Johannes Weiner在研究能不能回收掉其他一个标志位。
+
+====Proportional I/O controller====
+*http://lwn.net/Articles/516540/
+
+　　峰光提出一个改进Proportional I/O controller的建议，由用户指定组的I／O权重。借助于CFQ，这个方法对于direct I/O是工作的，但于buffer write就不行了，因为它们混入了唯一的全局CFQ队列中了。Tejun Heo给出一个直接的方案，per-cgroup CFQ队列，但这个方法不可避免地导致了更小的I/O请求也增加了异步CFQ队列中的PG_writeback页面的数量，降低了性能，系统的响应时间和巨页分配策略。峰光提出了自己的“零开销”方案：
+
+*仍然保持一个async CFQ 队列
+*在balance_dirty_pages() (BDP)中支持per-cgroup buffered写权重。
+*运行一个用户空间daemon，每秒更新CFQ/BDP权重。
+
+这个话题有些复杂，还是得再线下讨论的。
+
+====Shared-memory accounting in memory cgroups usage====
+*http://lwn.net/Articles/516541/
+
+　　memcg中共享内存统计，目前的方案是哪个memcg先使用就算在谁的头上。这至少造成了两个问题：一个组的进程已经都退出了，但memcg内的内存仍然不归零；另外，对于生产消费者问题这种场景中，这些内存应该平摊在双方头上。
+
+　　一个建议是扩展madvise()，让用户进程决定某些页面属于哪个组，Greg也许会实现一个补丁尝试一下。这个问题，还没有得到大家共同认可的结论，只能继续ML啦，哦，Mail List，你们懂的。
+
+====NUMA scheduling====
+*http://lwn.net/Articles/516542/
+
+　　在以前的[[内核月报2012-04#AutoNUMA:_the_other_approach_to_NUMA_scheduling|内核月报2012-04]]和[[内核月报2012-03#Toward_better_NUMA_scheduling|内核月报2012-03]]中我们介绍过，NUMA scheduling方案我们有两个选择。RvR询问了一下Peter和Andrea他们的进展，对Andrea的AutoNUMA的讨论占据了绝大多数时间。Peter认为有些是可以解决的实现细节问题，但有些则隐含着设计上的根本缺陷，包括：
+
+#实现必须维护load balaner的公平性，这是争论的焦点，虽然有些问题已经在新版本的补丁中解决掉了。
+#他非常抵触所有任务都必须维护NUMA统计信息的做法。有些长时间运行的任务可能并不关心NUMA的使用情况，但也必须维护这些统计信息。
+#他非常不喜欢额外的per-page数据结构。
+#Peter认为没有必要在32位系统上实现AutoNUMA。
+#总体上讲，AutoNUMA的“突然巨变式的方案(overall emergent behavior)"难于理解，实践上很难预知它的行为。不过，如果功能完成了，AutoNUMA就应该是一个完整的产品，知道中间状态就可以推论出其可能的行为了。
+#Peter与Andrea的另一个争论之处是如何在node之间迁移页面。要么是通过一个内核线程异步迁移，或者是先撤消映射再从另一个node通过page fault完成迁移。前一种方法比较平滑，后一种方法避免了ping-pong现象，但带来了延迟问题。
+看来还需要在不同的机器上分别比较一下两个补丁的运行情况，以及再分析一下AutoNUMA的复杂性。
+
+===其他===
+*http://lwn.net/Articles/514778/
+*http://lwn.net/Articles/514898/
+*http://lwn.net/Articles/514893/
+*http://lwn.net/Articles/515528/
+*http://lwn.net/Articles/515529/
+　　Paul McKenney注意到有一些RCU用户需要RCU callback offload。一般来说，RCU的callback会在注册它们的处理器上运行，并且这个机制运行得很好，但有时也使相同处理器上的进程运行时间遭遇波动。这个现象可以通过RCU callback offload缓解，即让RCU callback在其他处理器上执行。多数开发者对于这个功能持肯定态度，也许不久后我们就能见到了。
+
+　　Dan Carpenter指出Smatch帮助他找到了不少内核代码中的错误，甚至已经由此产生了以百计的补丁，他建议内核开发者在提交补丁前先这个工具检查一下代码。
+
+　　Jason Wessel描述了他一个有趣的补丁，内核的oops信息中可以显示源代码的行数，如下例所示。这对于调试来说的确方便，但悲剧的是，这个补丁会让内核的大小增加10MB，从而扩大了cache footprint，虽然Jason后续的工作表明可以减小到5MB，但这个补丁的未来仍然不太乐观。
+
+<pre>
+    Call to panic() with the patch set
+    ----------------------------------
+    Call Trace:
+     [<ffffffff815f3003>] panic+0xbd/0x14 panic.c:111
+     [<ffffffff815f31f4>] ? printk+0x68/0xd printk.c:765
+     [<ffffffffa0000175>] panic_write+0x25/0x30 [test_panic] test_panic.c:189
+     [<ffffffff8118aa96>] proc_file_write+0x76/0x21 generic.c:226
+     [<ffffffff8118aa20>] ? __proc_create+0x130/0x21 generic.c:211
+     [<ffffffff81185678>] proc_reg_write+0x88/0x21 inode.c:218
+     [<ffffffff81125718>] vfs_write+0xc8/0x20 read_write.c:435
+     [<ffffffff811258d1>] sys_write+0x51/0x19 read_write.c:457
+     [<ffffffff815f84d9>] ia32_do_call+0x13/0xc ia32entry.S:427
+</pre>
+
+　　此外，还有一些关于内核开发社区本身的讨论，参见上面最后三个链接，不再详细介绍了。
+
+==Adding a huge zero page==
+*http://lwn.net/Articles/517465/
+
+　　THP（Transparent Huge Pages）功能的目标是可以让用户进程不修改代码的情况下使用巨页（２MB甚至更大）。这个功能主要用于匿名页面，性能主要是通过减少TLB压力，缩短页表级数赚取提高性能的红利，还能节省一点内存。为了保证不泄漏之前进程的敏感信息，新映射上的匿名页内容都会初始化零。另一个重要现象是许多匿名页映射上来之后就从来没有写入过数据。这里似乎有优化空间，只使用一个只读zero huge page？是的，没错。这也是目前普通匿名页的行为，这个地方还有些反复，有兴趣可以参考一下：http://lwn.net/Articles/340370/
+
+　　悲剧是THP还没有这个优化，造成了两个问题：一个扩大了cache footprint，另一个会增大了“无用”物理内存使用量。甚至有些情况用户因为这个原因而关闭了THP。不过，只要理解了困难所在，补丁一般就快了，特别是这个问题并不算复杂。只有一个小麻烦：一个zero huge page的大小对于一些小内存系统来说也是不可忽略的，所以如果根本没有人用的话，可以考虑把它完全优化掉。这里面隐含着引用计数，但测试表明引用计数会拖慢read fault大约1%的性能。一个可能的方案是一旦有人使用zero huge page，就不再跟踪引用计数了，其实就是把引用计数缩减成一个bit。这个补丁有望在3.8版本里进入内核代码树。
+
+==Supervisor mode access prevention==
+*http://lwn.net/Articles/517475/
+
+　　操作系统和硬件设计者花了大量精力在访问保护上。目前，用户空间如果试图访问内核空间的内存就会收到一个SIGSEGV信号，反之内核空间可以任意访问用户空间的地址空间。但后者这种完全的自由特权恐怕以后也不复存在了。Intel在Haswell架构上引入了一种称为Supervisor Mode Access Prevention(SMAP)的新特征，它在CR4寄存器上引入一个新标志位SMAP，如果这个标志为１，内核访问用户进程的地址空间时就会触发一个page fault。当然，内核在有些时候仍然需要访问用户空间，因此intel提供了两条指令STAC和CLAC用于临时打开／关闭这个功能。因为硬件还没有就位，因此现在无法了解反复使用STAC和CLAC带来的性能损失有多大。
+
+　　那么，这个功能有什么用处呢？主要是防止内核因为自身错误意外访问用户空间呗，哈，这下有“*user_pointer=0x0“习惯的同学们幸福去了。
+
+=其他有趣链接=
+#30 Linux Kernel Developers in 30 Weeks https://www.linux.com/news/special-feature/linux-developers
+#LPC2012 Slides and Etherpads Notes http://www.linuxplumbersconf.org/2012/resources-slides-and-videos/
+#An Introduction to GCC Compiler Intrinsics in Vector Processing http://www.linuxjournal.com/content/introduction-gcc-compiler-intrinsics-vector-processing
+#Oracle Pushing Forward on Linux and Solaris  http://www.serverwatch.com/server-trends/oracle-pushing-forward-on-linux-and-solaris.html
+#Exclusive Interview Alasdair Lumsden http://www.unixmen.com/exclusive-interview-alasdair-lumsden/
+#Scott McNealy: The World Lacks A Major Corporate Sponsor For Open Source http://techcrunch.com/2012/09/25/scott-mcnealy-the-world-lacks-a-major-corporate-sponsor-for-open-source/

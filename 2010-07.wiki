@@ -1,0 +1,37 @@
+== RHEL5 ==
+* 我发现EL5的VFS系统是混合了新内核的一些特征，但这些新特征只有ext3/ext4/nfs/cifs少数几个文件系统“尝到了甜头”，所以，我们在选择新文件系统作为默认文件系统时，需要考虑到这一点。细节参见源码中的generic_perform_write()与generic_perform_write_2copy()。在某些情况(在page_to_write不是uptodate的情况下)，使用旧方法的文件系统要求做两次缓存复制操作。这种新方法出现于2.6.24，合并于2.6.28（旧方法也消失于此）。所以，如果我们要在RHEL5上使用诸如XFS非Redhat官方支持的文件系统，需要调整一下代码，才能让它性能最大化。
+
+== Upstream ==
+=== 2.6.35 发布 ===
+除了上次我们介绍了的几个有意思的特征，还有以下一些值得注意：
+* KDB和KGDB是两个内核调试器，现在它们共享一个底层实现，这样，我们也可以远程使用KDB了，原来这是KGDB的“专利”。
+* 支持多份多播路由表。这样，可以有多个用户空间的路由守护任务，每个任务处理一份路由表。即将多播路由表拆分，可以更好的利用现在流行的多核架构。
+* 新的内核配置方法make nconfig，也是使用ncurses的一个方案，但UI更现代化。
+* initramfs可以使用LZO压缩。
+* fuse: splice() 支持
+* 使memcg支持OOM时的用户空间通知。
+* pipe: 管道的缓冲可以通过两个fcntl()进行增大或者缩小。
+* slab: 内存热插拨支持。http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=8f9f8d9e8080a2ff46caa7decef47810d093d252
+* 解决一种在大型数据库系统使用posix信号量可能的spinlock争用问题。http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=fd5db42254518fbf241dc454e918598fbe494fa2
+* 将空闲页面分成两组，将那些复合页面（compound page）的部分空闲部分页面放置空闲页链表的尾部，其他空闲面仍然放在空闲页链表的头部，这样伙伴系统里会更容易回收大块内存。具体的性能测试结果参见：http://git.kernel.org/?p=linux/kernel/git/torvalds/linux-2.6.git;a=commitdiff;h=6dda9d55bf545013597724bf0cd79d01bd2bd944
+* RAM oops/panic logger，听上去很美好的东西，只要不关机就可以找出panic信息？
+* bnx, bnx2x 支持GRO了。
+* CRC32性能提升:
+#28% faster on MPC8321, 266 MHz
+#2x faster on Core 2 Duo, 3.1GHz
+
+=== 2.6.36 ===
+AppArmor是一种强制安全访问（MAC）系统。与SELinux和TOMOYO一样，它也是基于LSM（Linux安全模块）实现的。Ubuntu, openSUSE和Mandriva等发行版是这个安全系统的用户。AppArmor将合并到2.6.36中。
+
+=== 其他 ===
+* 2010 Linux内核峰会计划启动
+* FreeBSD 8.1 发布 ： http://www.freebsd.org/releases/8.1R/announce.html
+* OpenSolaris 社区面临分裂。Oracle与OpenSolaris社区不和已久，OpenSolaris的核心（OS/Networking）HG代码仓库也停止更新，看上去分裂已经在所难免了： http://www.osnews.com/story/23634/Possible_OpenSolaris_Fork_
+
+=== 术语 ===
+* splice ： 可以在文件描述符间通过pipe，无复制地传递数据的机制。
+* memcg：即(memory control group，新的内核调度系统支持各种资源容器机制，可以更灵活管理各种系统资源，memcg就是这些容器中的一个。
+* OOM：out of memory ，内存紧缺。
+* Slab：同用户空间程序一样，内核内存管理也是分层的，Slab就是内核里面最常用的那一层。很多操作系统内核里都引入了这种机制。
+* Compound page：由多个物理页面组合的一个复合页面，见__GFP_COMP，通常用于单次分配大量内存的时候。
+* GRO: Generic Receive Offload，将小包合并成大包，从而减轻CPU花在协议栈上的处理时间。

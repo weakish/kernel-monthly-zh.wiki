@@ -1,0 +1,57 @@
+== RHEL5  ==
+
+RHEL5.5做了一些改进，除了提高可伸缩性和更好地挖掘Intel新硬件的性能潜力之外，修改主要集中在虚拟化上：引入KVM，降低I／O密集操作的虚拟化代价（从30%降低到5%），支持SR-IOV（使KVM虚拟机更好的共享PCI设备）。支持运行动态对KVM虚拟机分配内存。
+
+参考材料和术语：
+*[Red Hat Enterprise Linux 5.5 Released; RHEL 6 Coming Soon]  http://www.serverwatch.com/news/article.php/3873916/Red-Hat-Enterprise-Linux-55-Released-RHEL-6-Coming-Soon
+* SR-IOV: Single-Root I/O Virtualization，这是PCI规范的一部分，传统上，一个物理PCI设备就可以提供多种物理功能（比如声卡可以录音，也可以回放），而SR－IOV允许在共享物理功能（PF）的条件下，创建多个虚拟功能（VF）供各个虚拟机使用。
+
+== RHEL6  ==
+
+目前为止，RHEL6 beta1 的内核版本号为 2.6.32-19，但Redhat透露这个内核上是将2.6.34部分功能反向移植2.6.32的混合产物。这种反向移植的做法实际上是发行商现在维护内核的标准做法，Redhat甚至曾经将2.6内核的部分功能反向移植到2.4的内核上过，这种方法也是得到Linus本人认可的。同时，RHEL6内核也引入部分“实时”特征。这些特征是从Redhat MRG产品上继承来的，目前的修改主要集中在CPU调度和定时器的实现上，但也包括对I/O，协议栈的修改。
+
+有待考察，RHEL6会不会引入KSM（Kernel shared memory），这允许不同虚拟机间共享内存，可以大幅节省内存资源。
+
+参考材料和术语：
+* [ The Red Hat Enterprise Linux 6 Kernel: What Is It? ] http://www.serverwatch.com/news/article.php/3880131/The-Red-Hat-Enterprise-Linux-6-Kernel-What-Is-It.htm
+* [ RHEL6 beta1 kernel source code ] ftp://ftp.redhat.com/redhat/rhel/beta/6/source/SRPMS/kernel-2.6.32-19.el6.src.rpm
+* [KSM tries again] https://lwn.net/Articles/330589/
+* 实时：一个普遍的误解是越快的系统就有越好的实时性，但其实并非如此。实时的一个重要要求，是行为的确定性。例如，某些定时任务必须按时完成，甚至过快完成也可能不是所期待的结果。这明显与“高性能”的概念并不完全一致，事实上，“实时”要求往往与高性能要求发生冲突。
+
+BTW: RHEL6上的RPM包不能在RHEL5上直接安装（提供checksum错误），需要先转换成cpio，再解包就OK了。
+
+== Upstream ==
+==== 2.6.35进展 ====
+# VM: 内存紧凑化，将可移动页面迁移到zone的尾部，从而可以提供更长的连续空闲内存，这对使用更大的页尺寸比较有利，因而可以降低VM的代价。
+# AMD TurboCore支持。
+# networking: RPS (Receive Packet Steering)。目前所有协议处理是在NAPI上下文（SOFTIRQ）内完成的。这在高网络负载会造成性能瓶颈，并且在多核处理器上也不具可伸缩性。解决方案是把packet提前直接送入各个处理器的backlog队列中，这会使协议处理可以并行进行。packet根据它的packet header的哈希结果决定被送往哪个处理器。处理器间的通知，通过IPI实现。
+# networking: RFS (Receive Flow Steering)。使用RPS的机制，提供更大粒度（L3或者L4）的并行。
+以下是RPS的netperf TCP_RR的结果对比（transactions per second）:
+    e1000e on 8 core Intel
+       Without RPS: 108K tps at 33% CPU
+       With RPS:    311K tps at 64% CPU
+    forcedeth on 16 core AMD
+       Without RPS: 156K tps at 15% CPU
+       With RPS:    404K tps at 49% CPU
+    bnx2x on 16 core AMD
+       Without RPS  567K tps at 61% CPU (4 HW RX queues)
+       Without RPS  738K tps at 96% CPU (8 HW RX queues)
+       With RPS:    854K tps at 76% CPU (4 HW RX queues)
+
+参考材料和术语：
+*[Kernel Log: Linux 2.6.35 taking shape] http://www.h-online.com/open/features/Kernel-Log-Linux-2-6-35-taking-shape-1012850.html
+*IPI: 处理器间中断。
+*zone: Linux将内存分别若干zone，例如在32bits系统上分为ZONE_DMA, ZONE_NORMAL, ZONE_HIGHMEM。对不同的zone有不同的管理策略。
+
+==== 2.6.34内核发布（2010－05－16）====
+值得注意的更新包括：
+# 引入分布式网络文件系统Ceph，它具有良好的空间（从GB到PB级）和性能上（数万个或者更多客户端同时访问一个文件／目录）的可伸缩性。
+# vhost net 是一种新的内核级虚拟网络后端，它的动机是通过把“virtio描述符／skb”互相转换的工作从用户空间qemu切换为内核完成，从而降低virtio-net的性能代价。对于virtio-net，这意味着每个packet减少了4个系统调用。结果显示延迟降低了5倍，带宽已经接近了物理机的水平了。这些改进，不需修改Guest代码即可启用。
+#  Btrfs更新：一系列关于subvolume，user-space utility的更新。
+# kprobes(systemtap的基础)优化：使用跳转指令，而不是int 3实现。一般而言，处理一个kprobe需要0.5 到 1.0 microseconds，优化后的时间代价短于 0.1 microseconds。
+# VM 改进：improvements: vmscan: 页框引用检查的集中化 (对大量只是短暂使用的文件映射的性能有所帮助，例如 rtorrent 对文件做哈希，或者git处理丢失的对象时）；解决anon_vma链接的多进程服务器伸缩性问题。原有 anon_vma则父子进程所共享，在每个有1000个匿名页的100个子进程的系统中，这意味着，一个anon_vma里包含了一百万的页面。原有的反向映射算法要求做O(n)复杂度的扫描，这在AIM7性能测试时会导致严重的性能下降。修改后，允许多个anon_vma与一个VMA关联，这样每个子进程都有自己关联的anon_vma，这样扫描变成了O(1)，而且也避免相应的锁争用。AIM7测试对比： 9700用户，16GB内存，系统饱和（sys time > 99%）；改进后：29700用户，99％时间处于iowait状态。
+# Security: xfrm: 引入标记基础架构
+
+参考材料和术语：
+* http://kernelnewbies.org/LinuxChanges
+* [AIM7] http://sourceforge.net/projects/re-aim-7/

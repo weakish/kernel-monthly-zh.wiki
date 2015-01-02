@@ -1,0 +1,182 @@
+=Redhat=
+==RHEL5==
+===版本===
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-274.7.1.el5.src.rpm
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-274.12.1.el5.src.rpm
+=== 变更 ===
+
+*三 11月 09 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-274.12.1.el5] 
+**Revert: [virt] kvm: fix lost tick accounting for 32 bit kvm-clock (Rik van Riel) [747875 731599]
+
+*一 11月 07 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-274.11.1.el5] 
+**[fs] gfs2: speed up large file delete/unlink (Robert S Peterson) [743806 738440] 
+**[fs] cifs: fix wrong buffer length returned by SendReceive (Sachin Prabhu) [750842 720363] 
+**[virt] kvm: fix lost tick accounting for 32 bit kvm-clock (Rik van Riel) [747875 731599] 
+**[virt] xen/netback: disable features not supported by netfront (Paolo Bonzini) [746600 746225] 
+**[fs] nfs: don't redirty inodes with no outstanding commits (Jeff Layton) [750477 739665] 
+**[net] tg3: call netif_carrier_off to initialize operstate value (John Feeney) [744700 635982] 
+**[xen] make test_assign_device domctl dependent on intremap hw (Laszlo Ersek) [745726 740203] 
+**[xen] Propagate target dom within XEN_DOMCTL_test_assign_device (Laszlo Ersek) [745726 740203] 
+**[net] sctp: encode PROTOCOL VIOLATION error cause correctly (Thomas Graf) [750457 636828] 
+**[fs] cifs: always do is_path_accessible check in cifs_mount (Jeff Layton) [738299 738300] {CVE-2011-3363} 
+**[fs] cifs: add fallback in is_path_accessible for old servers (Jeff Layton) [738299 738300] {CVE-2011-3363} 
+**[char] tpm: Zero buffer after copying to userspace (Jiri Benc) [732630 732631] {CVE-2011-1162} 
+**[fs] hfs: fix hfs_find_init() sb-&gt;ext_tree NULL ptr oops (Phillip Lougher) [712775 712776] {CVE-2011-2203} 
+**[net] sctp: Set correct error cause value for missing parameters (Thomas Graf) [750451 629938] 
+**<span style="color: rgb(0, 0, 255); ">[misc] kernel: plug taskstats io infoleak (Jerome Marchand) [716845 716846] {CVE-2011-2494}</span> 
+**[usb] Make device reset stop retrying after disconnect (Don Zickus) [750841 709699] 
+**[net] ipv6: properly use ICMP6MSGOUT_INC_STATS in ndisc_send_skb (Jiri Pirko) [743611 698728] 
+**[scsi] Reduce error recovery time by reducing use of TURs (Mike Christie) [741273 694625] 
+**[mm] s390: fix first time swap use results in heavy swapping (Hendrik Brueckner) [747876 722482] 
+**[virt] xen: fix GFP mask handling in dma_alloc_coherent (Laszlo Ersek) [742282 730247] 
+**[s390] kernel: fix system hang if hangcheck timer expires (Hendrik Brueckner) [747872 730313] 
+**[usb] fix interface sysfs file-creation bug (Don Zickus) [750848 637930] 
+**[usb] don't touch sysfs stuff when altsetting is unchanged (Don Zickus) [750848 637930] 
+**<span style="color: rgb(0, 0, 255); ">[base] Fix potential deadlock in driver core (Don Zickus) [750848 637930]</span> 
+**<span style="color: rgb(0, 0, 255); ">[security] keys: Fix NULL deref in user-defined key type (David Howells) [751300 751301]</span> 
+**[xen] passthrough: block VT-d MSI trap injection (Paolo Bonzini) [716301 716302] {CVE-2011-1898}
+
+*五 11月 04 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-274.10.1.el5] 
+**[net] be2net: enable NETIF_F_LLTX and add own locking of Tx path (Ivan Vecera) [750912 731806] 
+**[net] be2net: fix multicast filter programming (Ivan Vecera) [750912 731806] 
+**[net] be2net: fix cmd-rx-filter not notifying MCC (Ivan Vecera) [750912 731806] 
+**[net] be2net: use RX_FILTER cmd to program multicast addresses (Ivan Vecera) [750912 731806]
+
+*三 11月 02 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-274.9.1.el5] 
+**[fs] nfs: re-add call to filemap_fdatawrite (David Jeffery) [750508 748999]
+
+*五 10月 28 2011 Don Howard &lt;dhoward@redhat.com&gt; [2.6.18-274.8.1.el5] 
+**[fs] nfs: Don't call iput holding nfs_access_cache_shrinker lock (Steve Dickson) [749459 585935]
+
+== RHEL6 ==
+===版本===
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-131.17.1.el6.src.rpm 
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-131.21.1.el6.src.rpm
+
+===变更===
+*Fri Nov 11 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-131.21.1.el6] 
+**[net] ipv6/udp: fix the wrong headroom check (Thomas Graf) [753167 698170]
+*Fri Oct 28 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-131.20.1.el6] 
+**[net] vlan: fix panic when handling priority tagged frames (Andy Gospodarek) [742849 714936] {CVE-2011-3593} 
+**[netdrv] igb: fix WOL on second port of i350 device (Frantisek Hrbata) [743807 718293] 
+**<span style="color: rgb(0, 0, 255); ">[kernel] fix taskstats io infoleak (Jerome Marchand) [716847 716848] {CVE-2011-2494}</span> 
+**<span style="color: rgb(0, 0, 255); ">[tpm] Zero buffer after copying to userspace (Jiri Benc) [732632 732633] {CVE-2011-1162}</span> 
+**[scsi] Revert megaraid_sas: Driver only report tape drive, JBOD and logic drives (Tomas Henzl) [741167 736667] 
+**<span style="color: rgb(0, 0, 255); ">[x86] acpi: Prevent acpiphp from deadlocking on PCI-to-PCI bridge remove (Prarit Bhargava) [745557 732706]</span> 
+**[net] sctp: deal with multiple COOKIE_ECHO chunks (Frantisek Hrbata) [743510 729220] 
+**[scsi] iscsi_tcp: fix locking around iscsi sk user data (Mike Christie) [741704 647268] 
+**<span style="color: rgb(0, 0, 255); ">[kernel] first time swap use results in heavy swapping (Hendrik Brueckner) [747868 722461]</span> 
+**[scsi] Reduce error recovery time by reducing use of TURs (Mike Christie) [744811 691945] 
+**[fs] cifs: add fallback in is_path_accessible for old servers (Jeff Layton) [738301 692709] {CVE-2011-3363} 
+**[fs] cifs: always do is_path_accessible check in cifs_mount (Jeff Layton) [738301 692709] {CVE-2011-3363} 
+**[net] ipv6: fix NULL dereference in udp6_ufo_fragment() (Jason Wang) [748808 740465] 
+**[net] ipv6: make fragment identifications less predictable (Jiri Pirko) [723432 723433] {CVE-2011-2699}
+*Fri Oct 14 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-131.19.1.el6] 
+**[scsi] scan: don't fail scans when host is in recovery (Mike Christie) [734774 713682] 
+**[netdrv] b43: allocate receive buffers big enough for max frame len + offset (RuiRui Yang) [738204 738205] {CVE-2011-3359} 
+**[fs] fuse: check size of FUSE_NOTIFY_INVAL_ENTRY message (RuiRui Yang) [736764 736765] {CVE-2011-3353} 
+**[fs] cifs: fix possible memory corruption in CIFSFindNext (Jeff Layton) [737482 730354] {CVE-2011-3191} 
+**[kernel] perf tools: do not look at ./config for configuration (Jiri Benc) [730203 730204] {CVE-2011-2905} 
+**[x86] mm: Fix pgd_lock deadlock (Andrew Jones) [737570 691310] 
+**[mm] pdpte registers are not flushed when PGD entry is changed in x86 PAE mode (Andrew Jones) [737570 691310] 
+**[mm] Revert "fix pgd_lock deadlock" (Andrew Jones) [737570 691310] 
+**[fs] corrupted GUID partition tables can cause kernel oops (Jerome Marchand) [695981 695982] {CVE-2011-1577} 
+**[net] Compute protocol sequence numbers and fragment IDs using MD5. (Jiri Pirko) [732664 732665] {CVE-2011-3188} 
+**[crypto] Move md5_transform to lib/md5.c (Jiri Pirko) [732664 732665] {CVE-2011-3188} 
+**[fs] SUNRPC: Fix use of static variable in rpcb_getport_async (Steve Dickson) [740230 723650] 
+**[fs] NFSv4.1: update nfs4_fattr_bitmap_maxsz (Steve Dickson) [740230 723650] 
+**[fs] SUNRPC: Fix a race between work-queue and rpc_killall_tasks (Steve Dickson) [740230 723650] 
+**[fs] SUNRPC: Ensure we always run the tk_callback before tk_action (Steve Dickson) [740230 723650] 
+**[misc] enclosure: fix error path to actually return ERR_PTR() on error (Tomas Henzl) [741166 713730] 
+**[virt] KVM: make guest mode entry to be rcu quiescent state (Gleb Natapov) [740352 712653] 
+**[virt] rcu: provide rcu_virt_note_context_switch() function (Gleb Natapov) [740352 712653]
+*Wed Oct 12 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-131.18.1.el6] 
+**[sched] wait_for_completion_interruptible_timeout() should return signed long (J. Bruce Fields) [745413 738379]
+
+=Upstream=
+无新版本发布
+
+=文章摘要=
+==The 2011 realtime minisummit==
+　　http://lwn.net/Articles/464180/
+
+　　几个比较重要的主题：
+#Per-CPU API。关注“吞吐能力”的内核程序员对这个API非常熟悉。从2.6.33以来，内核引入了this_cpu API。这个API相比以前而言，减少了运行时间，尤其是在x86平台，大多数API甚至简化成了一条指令。但这个API带来的问题是：它没有任何锁操作，甚至连抢占也不会关闭，因此无法保证两次操作之间没有发生处理器切换；另一个问题，这个API没有提供任何线索可以让基础架构（infrastructure）的代码检查这个API是不是被误用了。开发者达成的初步意向是提供一个限制：在使用这个API时禁止当前任务迁移到其他CPU上（假定临界区已经被某个锁保护上了），但仍然有一些开发者担心这种方式会影响调用者的延迟。
+#Software interrupts　长久以来，实时分支的内核的软中断都是在内核线程中完成的，这样，“软中断”也可以被抢占，从而改进系统的延迟特性。但有些子系统，比如网络子系统因为软中断被“偷梁换柱”的原因，性能打了折扣。一个有效但令人不爽的短期解决方案是分别对待不同的软中断，像要求苛刻的网络子系统仍然在真正的软中断上下文中运行，而其他软中断处理则放在内核线程中；更完善方案，大家基本认同，应该用“threaded interrupt handler”完全替换掉软中断机制，甚至，Thomas Gleixner指示，网络子系统中的NAPI，其实就是个穷人版的“threaded interrupt handler”。还是有一个有意思的问题：许多中断处理代码都有try-lock的使用模式：如果没有获得锁，就在下次发生中断时再试；但如果使用“threaded”的方式，"interrupt handler"的高优化级，导致它会快速地重复获取处理器，从而让低优先级但持有相应锁的线程没有机会释放，让系统进入“lived-lock”状态，解决掉看来是个精细活儿～
+#此外，还讨论了realtime branch与upstream的关系、seqlock等问题。
+==The 2011 Kernel Summit==
+　　http://lwn.net/Articles/464235/
+
+　　这是个关于本年度内核峰会的综合介绍文章，基本上，推荐给只想围观看看的同学们。下面我挑几个有意思的文章吧。
+==KS2011: Tracing for large-scale data centers==
+　　http://lwn.net/Articles/464268/
+
+　　Google的David Sharp分享了一些他们做trace经验：Linux在Google的绝大多数场景下都工作得很好，但仍然存在让事情变坏，或者时间拖长的情形，而Trace就是在与这些“最后0.1%”的性能长尾问题做斗争。Trace event在内核里是保存在一个有限长度缓冲区之内的，在Google的使用环境（配置）下，内核可以保存大约10秒时间的数据，如何才能做到保存更多的信息呢？Google选择的做法是，精简“Trace event”的表示格式：裁减preempt_count/lock_depth，可以上升到12秒；再去掉系统调用的绝大多数参数，可以上升到32秒；最后，再去掉PID，可以上升到45秒。另外，Google也希望可以动态调整每个处理器的trace buffer大小，原因是处理器的繁忙程度不同，对于缓冲大小有着不同的要求。"精简trace event格式"，这种做法的问题在于这会影响userland读取这些信息的程序。因此，Linus表示在没有看到针对这些变化的配合工具出现的时候，不会考虑接受这些内核修改。而David Sharp表示，Google愿意分享这些想法，但到公开代码会比较困难。就这个ABI变动的主题，大家还做了进一步的探讨，但没有形成大家一致认同的观点。
+
+==KS2011: Coming to love control groups==
+　　http://lwn.net/Articles/464288/
+
+　　James Bottomley发起了这个讨论，但显然Cgroup仍然没有得到所有内核开发者的芳心，但James Bottomley指出：无论如何，任何人也无法忽略Cgroup了，他进一步提醒内核开发者们：如果你现在不留意Cgroup，说不定哪天醒来就会发现Cgroup突然进入到你的子系统中了。Cgroup仍然面临着几个问题：第一，不同子系统的controller之间缺少有效合适的协作，Ts'o建议选一个“control group maintainer"全面负责；第二、cgroup与namespace的交互，通常这两个机制配合使用，但它们的API(用法)风格非常不同，组合使用比较痛苦，而且Linus也抱怨说仍然许多内核代码不是namespace-aware的，它们可能时不时出来跳出来捣乱一下。
+
+==KS2011: Memory management issues==
+　　http://lwn.net/Articles/443241/
+
+　　先是简单回顾了今年的工作：memory controller趋于成熟、引入Transparent huge pages及一系列修复和优化。主要问题MM子系统的难度限制参与其中的人数，“review bandwidth”不足可能是个危险的信号。明年，MM开发者们仍然有大量的工作需要处理，我摘录几个窃以为重要的：
+#Idle page tracking。这个功能已经通过几轮review，但仍然没有得到完全的认可，请相信灰太狼的名言：“我还会回来的！”
+#限制TCP缓冲的cgroup controller。问题是这个功能影响快速路径的处理能力，还需要一些调整。
+#I/O-less writeback throttling。这个补丁经过一轮又一轮的PK，“叫板”的声音终于渐渐平息，以至于Mel说也许应该试着合并进去，看看会怎么样。也许这个补丁会进入3.2内核吧。
+#统计LRU链表，主要针对global LRU list和cgroup LRU list，仍然需要进一步的考察。详见：http://lwn.net/Articles/443241/
+#此外，还讨论了CMA, swap over NFS/NBD, Slab shrinker等等。
+
+==KS2011: Scheduler testing==
+　　http://lwn.net/Articles/464296/
+
+　　Googler的Paul Turner指出CPU调度测试是件非常困难的事情，难点是难于重现问题，尤其是用户无法共享他们的工作负载模型时。Linsched是个不错的想法，但这个实现用起来太“awful”了。因此，Google的工程师几乎是重新创造了一个新工具：类似于User Mode Linux，在scheduler中没有任何钩子。接下来是注入不同的工作负载，目前可以很方便测试500种不同的Google工作负载。内核开发者对于这个项目非常认可，接下来，Google可能会公开这个工具的代码，甚至，最快3.2内核可能就会合并它。
+
+==A btrfs update at LinuxCon Europe==
+　　http://lwn.net/Articles/465160/
+
+　　目前，btrfs的最大TODO就是需要一个文件系统修复／检查工具。大家都很期待在这次LinuxCon Europe上Chris能够展示一个解决方案，但结果失望而归。Chris反复强调了Oracle会在他们的RHEL克隆发行版中使用btrfs作为核心文件系统，但显然，实现这些计划还需要大量工作，因此我们看到了最近对btrfs的大量修复。在kenel-3.3中，我们能够看到的最大改进就是扩大B-tree结点的块大小，这意味着能存储更多的元数据，从而使元数据与inode更加靠近，这会加速放多操作的速度。之后，讨论了两个可能的修复方案：利用旧的数据拷贝，或者在只读挂载方式修复。
+
+==Fast interprocess communication revisited==
+　　http://lwn.net/Articles/466304/
+
+　　最近有一些快速IPC机制值得我们注意一下：Cross Memory Attach (CMA)， kernel-dbus (kdbus），KNEM，blinder。这些补丁各自解决了一些Linux本身没有照顾到的地方，但仍然是各自为战——这是反UNIX/Linux哲学的，“one of the strengths of the design of Unix and hence Linux is the full exploitation of a few key ideas rather than the ad hoc accumulation of many distinct (though related) ideas”。而LWN这篇文章的目的就在于介绍各种方式试图解决的问题和各自方法的特点，以加深我们对问题的理解：
+
+#寻址方法
+##CMA：使用“目标进程的PID和目标进程的地址空间偏移”作为数据的写目的地，数据会直接复制到对应的位置上，这个方案的特点是简单，因为PID已经是内核已经管理好的资源了，但访问控制很难处理，消息（数据）只发往有相同credentials的进程。
+##KNEM：内核提供一个机制让进程将一段内存区域与一个字符串（称为cookie）关联起来。然后写进程使用cookie作为消息的目标地址。基本上，这与上面的方案是换汤不换药，依旧有访问控制的问题。
+##kdbus：也使用字符串作为地址“路由”消息。通过监视d-bus上的流量可以得知哪些endpoint的位置信息；在首次发送消息时进行路由查找，之后的发送操作就根据路由缓冲直接将消息发送到目的地。
+##blinder：使用与上面三个都不相同的方案：通过描述符标识，不同进程会对应不同的描述符。这个设计的动机在于在面向对象的系统中，避免不了要在对象之间传递消息，而基于字符串的寻址方式，无法承载引用计数等信息。
+#发布者／订阅者模式
+##blinder：这种模式有两种实现“风格”，blinder选择了第一种，类似于IP多播的方式：注册一个多播地址，然后只接收目的地是这个地址的消息。甚至，blinder的实现大大简化了这种方式。
+##k-dbus：第二种方法，类似于Berkeley packet filter，接收所有消息，然后根据指定的规则过滤消息。
+#单次复制（Single copy）。“zero-copy”是经常被提及的一种优化方法，但很难应用在所有场景下。不过很容易做到“单次复制”。
+##CMA/KNEM的方法很简单通过在系统调用里直接将数据复制到目标地；
+##k-dbus复杂一些，标准的d-bus需要４次复制，而k-dbus简化为２次；
+##blinder再一次与其他人不同：它要求接收者进程通过mmap()映射上来一些内存，这些内存对于它来说是只读的，只有内核可以向这些内存写数据；内核接收到写者进程的请求后，再分配物理页面，在数据复制后，再通知接收者进程。
+#事务跟踪
+##CMA/KNEM/k-dbus：没有事务的概念。
+##blinder：将一对“请求／响应”合称为事务。因此，发送者可以显式地等待，直到特定请求的应答出现，除了可以简化应用编程模型，对于内核来说，这也可以给任务调度更多的线索。
+最后，我们要注意到，目前在内核中广泛使用的一些机制（如文件描述符、socket地址，AIO等）没有与这些机制有机的结合起来，但它们机制经过一些改进与这些机制联动起来应该并不难；同时，有些方案的实现方式仅仅是就事论事，不适合作通用解决方案。［注：CMA已经合并到新内核中］
+==Huge pages, slow drives, and long delays==
+　　http://lwn.net/Articles/467328/
+
+　　在向Ｕ盘或者音乐播放器复制数据时，复制数据的程序会被停顿一段时间，这个行为是在预期之中的，但令人不爽的是，偶而还会有随机的其他程序也会被停顿掉。Mel分析后认为compaction是此事的祸首——当我们向这种慢速设备上复制数据时会产生大量dirty pages，而在分配huge page的同步路径上，可能等待某些dirty pages写回完成才能继续进行，这些行为累积之后造成了数秒，甚至几分钟的延迟。修复它的方法很暴力，也还有些争议：“禁止在分配huge page时的同步路径”。
+
+==POSIX_FADV_VOLATILE==
+　　http://lwn.net/Articles/468896/
+
+　　软件正在变得日趋复杂，越来越多的软件希望自己管理缓存。但各行其事的管理方式会造成一些问题，最明显的就是空闲内存无法跨进程复用。虽然还不是十全十美，但POSIX_FADV_VOLATILE向解决这个问题跨出了第一步。这个补丁引入三种新的POSIX_FADV操作：
+#POSIX_FADV_VOLATILE：告诉内核一段内存的内容是“无关紧要”的，回收内存时内核不会写回这些内容，而是直接丢弃之。
+#POSIX_FADV_NOVOLATILE：POSIX_FADV_VOLATILE的反向操作，用返回值区分这个页面是否被回收了。
+#POSIX_FADV_ISVOLATILE：查询一段内存是否已经被回收。
+　　这个机制与POSIX_FADV_DONTNEED的不同在于，这些内存不会被马上释放，只有在内核需要回收内存时才会放弃这些数据。
+
+=Other=
+#OpenBSD 5.0 released http://www.openbsd.org/50.html
+#EC2集群进入到supercomputer top500: http://perspectives.mvdirona.com/2011/11/15/42TheAnswerToTheUltimateQuestionOfLifeTheUniverseAndEverything.aspx
+#RHEL6.2 计划支持AMD新处理器的节电功能。　http://news.softpedia.com/news/RHEL-6-2-Will-Support-AMD-s-Bulldozer-Opteron-234754.shtml
+#时下各种*Cloud，各种*Engine盛行。Redhat凑热闹的热情很是高涨：　http://www.theregister.co.uk/2011/11/15/redhat_openshift_build_service/
+#One Intel vs Many ARMs http://drdobbs.com/architecture-and-design/231903053
+#How start_kernel() get start http://www.lingcc.com/2011/11/26/11814/

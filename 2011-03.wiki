@@ -1,0 +1,98 @@
+
+= RHEL5  =
+
+2.6.18-238.1.1 =&gt; 2.6.18-238.5.1，值得特别留意的变化已经标蓝：
+
+*二 2月 22 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.5.1.el5] 
+**[x86_64] vdso: fix gtod via export of sysctl_vsyscall (Prarit Bhargava) [678613 673616] 
+*四 2月 03 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.4.1.el5] 
+**[net] be2net: fix missing trans_start update (Ivan Vecera) [674273 671595] 
+**<span style="color: rgb(0, 0, 255); ">[net] fix unix socket local dos (Neil Horman) [656759 656760] {CVE-2010-4249}</span> 
+**<span style="color: rgb(0, 0, 255); ">[net] core: clear allocs for privileged ethtool actions (Jiri Pirko) [672432 672433] {CVE-2010-4655}</span> 
+**<span style="color: rgb(0, 0, 255); ">[net] limit socket backlog add operation to prevent DoS (Jiri Pirko) [657308 657309] {CVE-2010-4251}</span> 
+**[block] fix accounting bug on cross partition merges (Jerome Marchand) [672253 646816] 
+**[char] virtio: Wake console outvq on host notifications (Amit Shah) [673983 673459] 
+**[char] virtio: make console port names a KOBJ_ADD event (Amit Shah) [673984 669909] 
+*三 1月 26 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.3.1.el5] 
+**<span style="color: rgb(0, 0, 255); ">[net] tcp: fix shrinking windows with window scaling (Jiri Pirko) [669300 627496] #哈哈，这不就是阿云同事之前做过的事情么：http://wiki.ops.aliyun-inc.com/index.php/TcpWindowScaleHack</span> 
+**[virt] xen: no enable extended PCI cfg space via IOports (Don Dutile) [671340 661478] 
+**[net] e1000: Avoid unhandled IRQ (Dean Nelson) [670807 651512] 
+**[net] e1000: fix screaming IRQ (Dean Nelson) [670807 651512]
+
+*五 1月 21 2011 Jiri Pirko &lt;jpirko@redhat.com&gt; [2.6.18-238.2.1.el5] 
+**[acpi] bus: check if list is empty before kfree()ing it (Matthew Garrett) [670797 670373] 
+**[net] ipv6: fragment local tunnel IPSec6 pkts if needed (Herbert Xu) [670824 661110] 
+**[block] cciss: fix null pointer problem in tur usage (Tomas Henzl) [668976 664592]
+
+= RHEL6  =
+
+2.6.32-71.18.1 =&gt; 2.6.32-71.18.2 
+
+*三 3月 02 2011 Frantisek Hrbata &lt;fhrbata@redhat.com&gt; [2.6.32-71.18.2.el6] 
+**<span style="color: rgb(0, 0, 255); ">[fs] sunrpc: Correct a misapplied patch (J. Bruce Fields) [678094 678146]　#这个可能会对ＮＦＳ有影响</span>
+
+=Upstream=
+==2.6.38发布==
+除了2.6.32的一系列小版本发布，本月发布新的2.6.38，下面先列出相关的新闻ＵＲＬ，之后就是摘要：
+*http://kernelnewbies.org/Linux_2_6_38
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-1-Graphics-1176900.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-2-File-systems-1192694.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-3-Network-drivers-and-infrastructure-1197480.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-4-Storage-1199926.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-5-Architecture-infrastructure-and-virtualisation-1202216.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-2-6-38-Part-6-Drivers-1202826.html
+=== 变化摘要 ===
+
+*之前有个神奇的补丁，据称可以大幅提升桌面应用体验（[http://lwn.net/Articles/410517/ See LWN]）。现在这个补丁正式进入内核，但工作机制有所变化，自动分组机制不再基于终端，而是按会话（session）组织任务了，[https://lwn.net/Articles/418884/ See LWN] 
+*继网络子系统接收功能亮点RPS之后，在2.6.38内核中发送方也具有类似功能了（XPS），内核根据数据包选择不同的ＣＰＵ上的发送队列，这个功能需要网卡的多队列的支持。 
+*THP(Transparent Huge Pages)，这个功能很ＣＯＯＬ。x86体系结构上物理页可以是4K，但打开PSE之后，可以更大的物理页。使用更大物理页的好处在于可以降低虚实转换的代价（这期间需要多次内存访问），同时也会提高宝贵资源ＴＬＢ的利用率。之前对于用户空间程序，必须通过hugetlbfs，需要一定努力才能利用这种能力。现在2.6.38可以实现用户空间程序透明地利用这个功能了，嗯，其实是半透明，你要要求内核为你的应用程序启用这个功能。虽然还有些限制，但有些场景下，已经可以观察到10%的提升了，ＣＯＯＬ！ 
+*使用RCU-walk方式查找dentry cache，改善scalability。dentry cache对于ＶＦＳ的性能有很重大的影响。这部分的代码几经更迭。在2.6.38之前，已经是基于引用计数（ref-walk）的了，但这种方式可能会导致大量的cacheline冲突。为了最大程度上改进scalability，最好可以做到read-only的访问dentry。Nick的这个补丁的想法即源于此，实际上是ref-walk的一种优化。rcu-walk通过seqlock判断parent dentry有没有发生变化，如果有变化，就退回到传统的ref-walk方法。总体概念上大致如此，但实现上细节很繁琐，好在Nick补充了些文档。
+*其它变化： 
+**btrfs支持使用LZO算法进行透明数据压缩存储。 
+**Redhat的Steven增加了一个自动测试内核的小脚本，预计以后会持续改进。 
+**因为lumpy在试图回收连续物理内存时，没有考虑page aging的因素，可能导致严重的stalling／颠簸，因而，使用compaction替换了lumpy回收机制。 
+**在compaction时需要迁移页面时可以异步进行了，不会因为同步迁移而延迟页面分配的快速路径了。 
+**/proc/PID/smaps文件中导出mlock 信息 
+**TCP: 增大初始接收窗口，这个咱们以前提过～ 
+**IPv4: 在重组IP分片时考虑ＥＣＮ因素的影响，这个，这个，以前也提过～ 
+**Virtualization: Asynchronous page faults，Guest在触发page fault后host会受理这个请求，而这个guest会被切换出去。嗯，思路是通用的。 
+**默认关闭"Multiple Page-IO Submission"，这个功能在上个版本合并，但发现可能postgresql错误。
+
+===其他材料===
+*Large HDD/SSD Linux 2.6.38 File-System Comparison: EXT3, EXT4, Btrfs, XFS, JFS, ReiserFS, NILFS2 http://www.phoronix.com/scan.php?page=article&item=linux_2638_large&num=1
+*Linux 2.6.38 Kernel Multi-Core Scaling http://www.phoronix.com/scan.php?page=article&item=linux_2638_scaling&num=1
+*2.6.38: making things Just Work http://linux-foundation.org/weblogs/lwf/2011/03/16/2638-making-things-just-work/
+
+=Others=
+*这个月，除了内核，其他开源软件也新版本不断：
+**ZFS-fuse 0.7.0发布：http://zfs-fuse.net/news/announcing-zfs-fuse-0.7.0
+**gcc 4.6.0发布：http://gcc.gnu.org/gcc-4.6/, 
+**这里有针对gcc 4.6.0和新发布的LLVM/clang 2.9之间benchmark : http://www.phoronix.com/scan.php?page=article&item=gcc_46_llvm29
+**Xen 4.1发布：http://www.h-online.com/open/news/item/Xen-version-4-1-released-1216003.html
+*一些有用的材料：
+**Tracing on Linux http://netsplit.com/2011/03/07/tracing-on-linux/
+=Changelogs=
+== linux-2.6.git net/{ipv4,core} ==
+
+*94dcf29a11b3d20a28790598d701f98484a969da [improve] core:ksoftirqd, kworker, migration等内核线程创建时考虑NUMA因素。 
+*79b569f0ec53a14c4d71e79d93a8676d9a0fda6d [bugfix] 添加在使用ＴＳＯ后而缺失的一个mtu检查，主要为了解决macvlan驱动因为mtu过长而丢包的bug。 
+*[bugfix] 一系列关于pktgen的修复。 
+*8628bd8af7c4c14f40f5183f80f5744c4e682439 [bugfix] 修正三个与IPv4 timestamp option相关的bug。 
+*67d4120a1793138bc9f4a6eb61d0fc5298ed97e0 [improve] tcp: 避免多余的cwnd重复调整（减少cwnd）。
+* [improve] 一系列对CUBLIC的改进。
+*febf081987ec445f071ed10b73e9707a88cc5cc4 [bugfix] 拥塞控制：正确计算快速确认的包的RTT，防止错误地进入slow start
+*46af31800b6916c92fffa529dc3c357008da957d [bugfix] 修正一个收到ICMP Destination unreachable (Fragmentation needed)没有更新PMTU的bug。
+*06dc94b1ed05f91e246315afeb1c652d6d0dc9ab [bugfix] ipv4: Fix crash in dst_release when udp_sendmsg route lookup fails.
+*903ab86d195cca295379699299c5fc10beba31c7 [improve] udp: 增加无锁发送路径
+
+==linux-2.6.git core subsystems==
+===mm===
+*f9434ad1552427fab49336e1a6e3ef121895b9d1 [improve] 给因mem_cgroup OOM被杀死的任务高优先级，使其可以快速退出释放内存。
+*dde79e005a769d800166687c9e00d50d93e411ff [improve] 降低page_cgroup在sparse memory配置时的分配代价（减少slab中的内部碎片）
+*6b3ae58efca06623c197fd6d91ded4aa3a8fe039 [improve] 缩小page_cgroup大小，这个结构是每个page对应一个，所以是个值得进行精打细算的目标。
+*8a5ec0ba42c4919e2d8f4c3138cc8b987fdb0b79 [improve] slub:通过结合per-cpu和一种类seqlock的方法，实现了SLUB系统的快速路径的无锁／无关闭抢占特性，降低快速路径４０％的clock cycles。
+*8afdcece4911e51cfff2b50a269418914cab8a3f [improve] 在因为小容量zone可用内存不足而触发回收内存，避免对大容量zone过度回收。
+*278df9f451dc71dcd002246be48358a473504ad0/3f58a82943337fb6e79acfa5346719a97d3c0b98/315601809d124d046abd6c3ffa346d0dbd7aa29d [bugfix] 解决掉一个观察到的thrashing现象：rsync备份文件时逻辑上只使用一次page，但访问了两次，两次访问造成该page进入了hot workset。这些补丁改进POSIX_FADV_DONTNEED的语义，使其可以更快的回收类似的页面。
+*d527caf22e48480b102c7c6ee5b9ba12170148f7 [bugfix] 避免kswapd进行memory compaction，防止其过多使用ＣＰＵ资源。
+*89699605fe7cfd8611900346f61cb6cbf179b10a [bugfix] 通过引入vmap area cache优化vmalloc分配器
+*edd45544c6f09550df0a5491aa8a07af24767e73 [bugfix] oomkiller目前选择任务时会跳过即将退出的任务（PF_EXITING），但如果这个任务是被trace的，即使设置了这个标志，也有可能长时间占用内存。这个补丁用于解决这个问题。

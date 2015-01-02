@@ -1,0 +1,137 @@
+
+= RHEL5  =
+
+2.6.18-238.9.1 =&gt; 2.6.18-238.12.1，值得特别留意的变化已经标蓝(我去掉了一些对我们一定没有用处的修改，比如s390相关的)： 
+
+*日 5月 08 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-238.12.1.el5] 
+**[x86_64] Ignore spurious IPIs left over from crash kernel (Myron Stowe) [699610 692921] 
+**[i386] Ignore spurious IPIs left over from crash kernel (Myron Stowe) [699610 692921] 
+**[xen] fix MAX_EVTCHNS definition (Laszlo Ersek) [701242 701240] 
+**[net] ixgbe: fix for link failure on SFP+ DA cables (Don Howard) [696181 653236] 
+**[net] netxen: limit skb frags for non tso packet (Phillip Lougher) [699609 672368] 
+**[block] cciss: fix lost command problem (Phillip Lougher) [696503 696153] 
+**[fs] gfs2: fix filesystem hang caused by incorrect lock order (Robert S Peterson) [688855 656032] 
+**[fs] gfs2: restructure reclaim of unlinked dinodes (Phillip Lougher) [688855 656032] 
+**[fs] gfs2: unlock on gfs2_trans_begin error (Robert S Peterson) [688855 656032] 
+**<span style="color: rgb(0, 0, 255);">[scsi] mpt2sas: prevent heap overflows and unchecked access (Tomas Henzl) [694526 694527] {CVE-2011-1495 CVE-2011-1494}</span> 
+**[net] bridge/netfilter: fix ebtables information leak (Don Howard) [681325 681326] {CVE-2011-1080} 
+**[net] bluetooth: fix sco information leak to userspace (Don Howard) [681310 681311] {CVE-2011-1078} 
+**<span style="color: rgb(0, 0, 255);">[fs] fix corrupted GUID partition table kernel oops (Jerome Marchand) [695979 695980] {CVE-2011-1577}</span> 
+**[xen] x86/domain: fix error checks in arch_set_info_guest (Laszlo Ersek) [688581 688582] {CVE-2011-1166} 
+**[net] bridge: fix initial packet flood if&nbsp;!STP (Jiri Pirko) [701222 695369] 
+**[fs] nfsd: fix auth_domain reference leak on nlm operations (J. Bruce Fields) [697448 589512] 
+**[scsi] qla2xxx: no reset/fw-dump on CT/ELS pt req timeout (Chad Dupuis) [689700 660386] 
+**<span style="color: rgb(0, 0, 255);">[mm] set barrier and send tlb flush to all affected cpus (Prarit Bhargava) [696908 675793]</span><br>
+
+*六 4月 16 2011 Phillip Lougher &lt;plougher@redhat.com&gt; [2.6.18-238.10.1.el5] 
+**[fs] gfs2: creating large files suddenly slow to a crawl (Robert S Peterson) [690239 683155] 
+**[virt] hypervisor: Overflow fix for clocks &gt; 4GHz (Zachary Amsden) [690134 673242] 
+**[usb] fix usbfs isochronous data transfer regression (Don Zickus) [696136 688926] 
+**[fs] partitions: Fix corrupted OSF partition table parsing (Danny Feng) [688022 688023] {CVE-2011-1163} 
+**[misc] pm: add comment explaining is_registered kabi work-around (Don Zickus) [689699 637930]<br>
+**[scsi] scsi_dh_rdac: Add two new IBM devices to rdac_dev_list (Rob Evers) [692370 691460] 
+**<span style="color: rgb(0, 0, 255);">[fs] block: fix submit_bh discarding barrier flag on sync write (Lukas Czerner) [690795 667673]</span> 
+**[net] netfilter/ipt_CLUSTERIP: fix buffer overflow (Jiri Pirko) [689339 689340] 
+**[net] netfilter: ip6_tables: fix infoleak to userspace (Jiri Pirko) [689348 689349] {CVE-2011-1172} 
+**[net] netfilter/ip_tables: fix infoleak to userspace (Jiri Pirko) [689331 689332] {CVE-2011-1171} 
+**[net] netfilter/arp_tables: fix infoleak to userspace (Jiri Pirko) [689322 689323] {CVE-2011-1170} 
+**<span style="color: rgb(0, 0, 255);">[base] Fix potential deadlock in driver core (Don Zickus) [689699 637930]</span> 
+**[net] forcedeth/r8169: call netif_carrier_off at end of probe (Ivan Vecera) [689808 689805 664705 664707] 
+**[net] ixgbe: fix for 82599 erratum on Header Splitting (Andy Gospodarek) [693751 680531] 
+**[net] ixgbe: limit VF access to network traffic (Andy Gospodarek) [693751 680531] 
+**[fs] lockd: make lockd_down wait for lockd to come down (Jeff Layton) [688156 653286] 
+**<span style="color: rgb(0, 0, 255);">[fs] proc: protect mm start_/end_code in /proc/pid/stat (Eugene Teo) [684570 684571] {CVE-2011-0726}</span> 
+**[fs] nfs: break nfsd v4 lease on unlink, link, and rename (J. Bruce Fields) [693755 610093] 
+**[fs] nfs: break lease on nfsd v4 setattr (J. Bruce Fields) [693755 610093]
+
+= RHEL6  =
+==Redhat Enterprise Linux 6.1发布==
+*Release notes，http://docs.redhat.com/docs/en-US/Red_Hat_Enterprise_Linux/6/html/6.1_Release_Notes/index.html
+*上面的太详细了，想看RHEL6u1更新概况的，很简单，我就不摘录了：http://www.theregister.co.uk/2011/05/19/redhat_rhel_6_1/
+自RHEL6出来以后，CentOS的更新明显跟不上了，但好在另一个与之类似的项目还在积极跟进，等不及CentOS6的同学可以试试SLinux，它已经有SL6.1alpha1了。
+http://www.scientificlinux.org/
+
+==内核==
+2.6.32-71.18.2 =&gt; 2.6.32-131.2.1，因为Redhat Enterprise Linux 6.1的发布，这次的changelog非常大。从代码上看，可见的重要修改至少有：
+* 反向移植一批新内核的功能和优化修改，例如：
+**RPS
+**kprobe跳转优化
+**TCP thin-stream
+**cgroup的新功能
+*** task在不同cgroup间迁移时可以正常charge内存页面了。
+*** block iops limitation
+*** throttle policy support
+* unixbench有可观性能提升，在DELL R710服务器上，综合评分从3344(使用nohz=off参数引导)上升到3743，而2.6.18-164.11.1为2909。
+* bugfix，特别是之前观察到的“ssh暂时没有响应”目前在新内核上还没有观察到。
+
+详细changelog的下载链接：http://wiki.ops.aliyun-inc.com/images/1/19/2.6.32-131.2.1.changelog.txt
+
+以上是我筛选过的，筛选脚本是
+
+<pre>
+ARCH="(powerpc)|(\[ppc64\])|(powerpc64)|(\[ppc\])|(s390)|(amd:)"
+FS="(gfs2:)|(cifs)|(xfs:)|(fat:)|(ntfs:)"
+DRIVERS="(\[drm\])|(\[usb\])|(\[scsi\])|(aerdrv)|(infiniband)|(v4l)|(sound)|(\[fcoe\])|(\[watchdog\])|(i7core_edac)|(i7300_edac)|(\[netdrv\])"
+NET="(sctp:)|(\[ipv6\])|(rds:)|(can:)|(dccp:)"
+XEN="(\[xen\])|(xen:)|(xen-)|(xen\ )"
+OTHER="(selinux:)|(\[build\])|(\[hwmon\])|(\[debug\])|(\[\modsign])"
+FIX="(fix)"
+grep -E -i -v -e "${ARCH}|${FS}|${DRIVERS}|${NET}|${XEN}|${OTHER}|(${FIX})" $1
+</pre>
+如果以上过滤掉的内容包括你感兴趣的内容，那就上ftp.redhat.com找SRPM看changelog吧，吼吼～
+
+=Upstream=
+==2.6.39发布==
+以下主要消息来源：
+*http://www.h-online.com/open/features/What-s-new-in-Linux-2-6-39-1242910.html
+*http://kernelnewbies.org/LinuxChanges#head-c6d82c380a1b364ff6f65cef98cae1848d7b95d5
+这次更新没有太多“惹火”的更新。
+===networking subsystem ===
+*社区的内核支持ipset了。ipset是一个命令行程序，它可以生成一个包括有IP地址，TCP/UDP端口的数据表，而内核的防火墙代码处理这种数据会比现有线性遍历规则链的方式更为高效。同时，这个修改也使得维护类似的防火墙规则还为简单，更容易交付。它的主页是http://ipset.netfilter.org/
+*其他变化：
+**将TCP初始拥塞窗口增大到１０（segments）,http://lwn.net/Articles/427104/
+**引入CHOKe("CHOose and Kill" or "CHOose and Keep) packet scheduler。这个算法是主要是为router或者bridge准备的，它的主要思路源于RED，与RED的不同在于它在决定丢包时，还会执行针对flow的启发性检查操作。更详细地，可以参考http://lwn.net/Articles/422477/
+**提供一个框架，可以让硬件在执行其Qos功能时利用skb->priority（这有点类似于TSO, GRO之类的技术）。
+**更新bnx2的firware，在ethtool中默认打开GSO/GRO。
+=== storage/filesystem subsystem ===
+*改善VFS与security模块交互的性能。
+*通过将某些功能从设备特定代码（驱动？）转移出去，减少了busy path代码上的锁，从而提高块层的scalability。
+*在DM的striped target模块增加“合并功能”，也就是DM层对像XFS/ext4这种主动合并数据提交ＩＯ的文件系统更加高效。如果配置正确（例如chunk_size=64KB　，并且strip count=２的指数），测得性能提高12%～35%，但如果配置不好，性能可能下降5%~7%。
+*其他
+**ext4默认使用"Multiple Page-IO Submissions"
+**btrfs新增batch discard功能。
+**open() syscall对O_PATH选项的支持（只解析file path）。
+**新的syscall: syncfs()，支持普通用户对某文件系统上临时数据的同步。
+=== Architecture and infrastructure ===
+*BKL终于离我们而去了.....
+*解掉KVM在引导Windows时缓慢的问题；同时，KVM可以异步处理page fault了，就是说，guest可以在发生page fault时，让其他thread运行。
+*中断处理线程化。如果使用参数threadirqs引导内核，几乎所有的中断处理过程都会在内核线程上下文中进行。这是在内核的real-time-branch中默认就开启的一项功能，目的是降低中断处理带来的长延迟。
+*capabilities代码引入了大量代码，以支持普通用户创建自己的namespace。但这个功能仍未开启。我们以后会关注这个功能点的进展。
+*提供了perf工具的python模块。
+
+==What is next==
+据可靠的小道消息，不会再有2.6.40版本了，原因是防止内核开发者们脑袋里的版本号发生溢出，因此，下个版本是kernel-3.0.0。
+这个版本没有爆炸性的新功能，只是自然的演进，同学们要淡定。有兴趣的同学，随便google一下就有一砣砣的讨论，这是其中之一http://www.phoronix.com/scan.php?page=news_item&px=OTQ3NQ
+
+=Others=
+===一些正经点的===
+*What Every C Programmer Should Know About Undefined Behavior，难得的总结性文章。虽然文章发表在LLVM的blog上，但它所介绍的C编码规则，同样适用于GCC。C99规范里还有100+多种未定义行为。对这些“陷阱”了解与否，恐怕是区分C/C++新手老家伙的重要标志。
+**http://blog.llvm.org/2011/05/what-every-c-programmer-should-know.html
+**http://blog.llvm.org/2011/05/what-every-c-programmer-should-know_14.html
+**http://blog.llvm.org/2011/05/what-every-c-programmer-should-know_21.html
+*Scale Fail，用近乎八卦的风格，介绍了一些Scalability anti-patterns
+**http://lwn.net/Articles/441790/
+**http://lwn.net/Articles/443775/
+
+===一些八卦===
+*这是一个Linus的访谈：https://linuxfr.org/nodes/85904/comments/1230981
+*对GPU异构有兴趣的： http://www.phoronix.com/scan.php?page=news_item&px=OTQxMQ
+*用Javascript写的一个虚拟机，雷，挺有创意，这个上面的OS太杯具了：http://www.linuxfordevices.com/c/a/News/Fabrice-Bellards-Javascript-emulator-/?kc=rss
+*Benchmark of kernel 2.6.24 through 2.6.39，关于pgsql和apache的性能测试结果有点意思：http://www.phoronix.com/scan.php?page=article&item=linux_kernel_test2439&num=1
+*没想到SGI接了Sun的班，为Lustre filesystem提供支持了：http://www.h-online.com/open/news/item/SGI-expands-Lustre-file-system-support-joins-OpenSFS-1242625.html
+*GRUB 1.99发布，似乎离GRUB2不远了。但GRUB-0.96实在是太有劲道了，会不会在GRUB2有人又喊“我们要写GRUB3！“？！　http://lists.gnu.org/archive/html/grub-devel/2011-05/msg00032.html
+*OpenBSD 4.9发布：http://openbsd.org/49.html
+*FHS(Filesystem Hierarchy Standard) 3.0开始讨论
+
+=Changelogs=
+刚刚发布2.6.39，这就不重复了。

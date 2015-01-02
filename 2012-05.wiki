@@ -1,0 +1,123 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*无更新：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.4.1.el5.src.rpm
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.17.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-220.13.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-220.17.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.4发布，这次的重要变动并不多。
+
+==基础架构==
+*x32 ABI 这个功能主要是intel主导的。在x86_64平台上，内核为程序提供了x32 ABI。使用这种ABI的程序可以访问64位的寄存器和处理器的64位数据计算功能，但只使用32位地址（指针）。这个功能对于移动平台上非常有用，对对于服务器来说带来的好处比较有限。
+*内核将ACPI table的解析结果传递给Xen hypervisor，Xen可以利用这些信息在需要时对CPU进行降频，从而达到节能的目标。
+*其他一些有意思的改变有
+**集成Yama安全模型，提高进程地址空间的安全性。
+**改进Tracing架构，提供新的可视化工具，甚至还有个基于GTK＋的GUI程序。
+**支持PCI 2.3规范中的新功能，可以在设备级关掉中断，这样可以将一些legacy IRQ也分配给guest了。
+**SCSI子系统包括了新的驱动virio-scsi驱动，限制host/guest之间的数据流量不再是代价高昂的事情了。
+==文件系统与存储==
+*btrfs 来自Redhat/SuSE/Oracle分别推动着btrfs在不同方向上的发展，在这个版本中btrfs的元数据处理性能、错误处理能力都有所改进。但Mason仍然认为Btrfs处于实验阶段。
+**新增了两个数据恢复和文件修复工具。其中一个可以将数据从损坏的文件系统中复制出来，另一个可以修复损坏的extent分配树。
+**Btrfs从设计上就允许使用多种大小的块，但一直没有实现，但这个功能可用了，最大可以使用64KB的元数据，但一般来说推荐使用16KB或者32KB的元数据。
+**btrfs与page cache和CoW的处理都做了调整，结合上面关于块大小的进展，在创建大量空文件的测试中btrfs的性能已经超过了ext4和xfs。
+*ext4 开发都删除了挂载选项 journal=update 和 resize，如果没有反对的声音，下个版本中还会去掉 noacl 和 noxattr_user 。
+*FUSE支持O_DIRECT
+
+==原文链接==
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-4-Part-1-Infrastructure-1561840.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-4-Part-2-Filesystems-storage-and-drivers-1563929.html
+*http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-4-Part-3-Graphics-drivers-1571683.html
+*http://kernelnewbies.org/Linux_3.4
+
+=文章摘要=
+==O_HOT and O_COLD==
+　　http://lwn.net/Articles/494028/
+
+　　虽然存储设备是为“随机访问”而设计，但实际上不同存储位置上的性能还是有所不同，尤其是基于旋转介质存储设备的位置性能差异要比flash大得多。那么，为什么不把经常访问的数据放在“快区”呢？最近，Tso在邮件列表中提出了这个主意，在创建文件时增加两个标志：一个是O_HOT，一个O_COLD，顾名思义，O_HOT文件是要放到”快区“（低编号块），O_COLD文件是要放到”快区“（高编号块），ext4的实现是只在旋转介质上打开了这个功能，并且需要CAP_RESOURCE。
+
+　　虽然大多数人对这个主意都很有兴趣，但还有一些事情需要商榷才能确定最终的方案，首先，目前的方案有比较大的“侵入性”，支持这个特性需要修改现在几乎所有文件系统代码。还有，如果遇到旋转介质设备阵列怎么办？如果一个文件中同时有热数据也有冷数据怎么办？如果一个应用程序同时访问热文件和冷文件怎么办？文件的热度变化怎么办？这个功能放在VFS上实现合适么？种种迹象表明，这个概念还需要做更深入的思考才行。
+
+==Toward a safer fput()==
+　　http://lwn.net/Articles/494158/
+
+　　看这架势，如果外星人不入侵地球，程序员是要和锁斗争到底了。最近，IMA的开发者遇到个问题，其间的讨论和方案值得学习一下。
+
+　　内核里fget()/fput()是用来管理基于引用计数“打开文件结构”的，自然fput()要能者多劳些，而VFS层不免有些各种复杂的锁，其中之一就是i_mutex，它和另一把锁mmap_sem密切相关，这里的加锁规则是，如果需要同时持有两者，必须是先i_mutex和mmap_sem。但如果我们在已经持有mmap_sem时调用fput()了怎么办呢？剩下的，就是八仙过海各显神通了。
+
+　　IMA的第一反馈是将fput()修改掉，如果发现有死锁的可能，就将工作延迟到另一个线程中去做。但VFS的维护者AI Viro闪出来说“我NAK，fput()过去，现在，将来也不可能把内核里的所有锁规则包括进去”，因此，IMA兄弟退而求其次，将这个逻辑放在了IMA中。以后，fput()可能会有一个新变体，fput_noderfer()。但故事还没有结束，简单的异步处理不可避免地会对系统调用的语义有所影响，更不爽的是，这个影响是取决于时间的，非常难以测试其中的问题和诊断。这时，大家注意到，我们还有个pending的功能补丁： task_work_add()。这个功能类似于work queue，但异步的代码在启动它的进程上下文中执行，更关键的是这个补丁会在切换回用户空间之前运行完所有未完成的异步任务。故事结束。
+
+==Better active/inactive list balancing==
+　　http://lwn.net/Articles/495543/
+
+　　内核在管理内存页面时将它们分成active_list和inactive_list，顾名思义，active_list中包括有内核认为近期还会访问的页面，而inactive_list则相反。但如果在inactive_list中的页面得到了访问，它们还会被移动到active_list。明显地，无论是哪个链表的过分“生长”对于性能都是不利的，管理内存的一个永恒难题是如何平衡这两个链表，因为内核也不能准确预知未来。目前的方案是不允许active_list超过inactive_list，但Johannes Weiner认为这个方法过于简单并且也自适应性也不够好。
+
+　　他提出了一个方案：之前page cache中已经引入了“异常项”记录被交换出去的tmpfs页面，我们可以扩展这个思路，记录下被交换（writeback）出去的页面的信息：当一个page每次从inactive_list移出的时候（要么是回到active_list，要么是被回收掉），原子计数器workingset_time就加１，当它被回收掉的时候，workingset_time就保存到对应的page cache位置上。当这个page再次被读出时，workingset_time的当前值与page cache保存值的差值称为“refault distance”，这个指标度量了在此期间有从inactive_list中逐出了多少page。而这个补丁的核心意图是，在inactive_list的长度大于Ｒ时，避免替换掉refault distance大于Ｒ的页面，因此，可以认为R是一种度量inactive_list长度与避免某些page fault关系的指标。
+
+　　那么如何使用这个指标平衡active_list, inactive_list呢？Johannes补丁中现在的逻辑也比较简单，当active_list长度大于R时，就将一个page从active_list移动到inactive_list中。其余的动作就相同了，如果这个page已经脱离了workingset，会被快速替换掉，否则，还会回到active_list中。这个补丁目前还处于早期开发阶段，Johannes没有给出benchmark，可以预计这个补丁之后还有很大的演化空间，但类似于此的“平衡机制“很可能会合并到内核中。
+
+==TCP connection repair==
+　　http://lwn.net/Articles/495304/
+
+　　在将一个TCP连接在不同机器之间做迁移是个复杂的工作，牵扯到许多不同层次的工作，现在至少内核可以做到了。
+
+　　Pavel的补丁将迁移步骤分成以下几个部分：首先将一个socket置成REPAIR模式，然后读出队列中的未处理数据（未发送的和未接收的）、TCP序号、可选功能设置（比如SACK, MSS, timestamp状态）等，最后在REPAIR模式下关掉这个连接。之后在另一台机器上，首先将指定端口绑定到一个TCP连接上，同样也是进入REPAIR模式，将刚才读出的“未处理数据”分别写入发送队列和接收队列，再恢复ＴＣＰ序号以及可选的功能配置。这一系列操作都是通过一系列新增的socket option完成的，ＣＯＯＬ！实际上，这就是传说中的TCP handoff的一部分了。
+
+==Fixing the unfixable autofs ABI==
+　　http://lwn.net/Articles/494993/
+
+　　autofs和automount我倒不是特别关心，但大牛解决问题的方法倒是挺值得学习的。这里遇到的困难是，如果有以下数据结构作为内核与用户空间ABI的一部分：
+<pre>
+   struct autofs_v5_packet {
+	struct autofs_packet_hdr hdr;
+	autofs_wqt_t wait_queue_token;
+	__u32 dev;
+	__u64 ino;
+	__u32 uid;
+	__u32 gid;
+	__u32 pid;
+	__u32 tgid;
+	__u32 len;
+	char name[NAME_MAX+1];
+    };
+</pre>
+　　虽然每个字段的长度都精确定义的，但它的长度300字节成为了软肋。在32位环境下，它的长度可以被４整除；但在64位环境下，编译器为了保持内存的连续对齐，sizeof()会返回304字节。如果我们在64位环境下运行32位程序，麻烦就来了。八仙过海又开始了：Ian Kent合并了一个补丁，内核检查用户空间是否运行在32位模式下，如果是就截断最后的4个字节，但问题是用户空间的automount也有同样的workaround，它需要304字节，并且已经得到部署了；Michael Tokarev更邪恶，直接检查进程的名字，不用说，这个补丁难以通过大神法眼的；Linus出手了，而且还是两手：首先，他想通过read()系统调用的长度参数判断用户希望得到结构大小，但问题在于这里的pipe IPC隐藏了这个参数，第二手紧接着就来了：引入个“packetized pipes”，其实就是把bytestream pipe的概念会偷换掉了，只要用户读了一次，pipe的写入端就始终写304字节，相当于消耗掉一个消息（或者说packet），但读取端可以忽略掉那多余的４个字节。这个特殊的管道，需要个标志，嗯，那就O_DIRECT吧。
+
+==User and group mount options for ext filesystems==
+　　http://lwn.net/Articles/497106/
+
+　　在不同机器间使用ext*文件系统的Ｕ盘，经常遇到的一个问题是，原来能写访问的文件现在变成只读了。问题在于，两台机器上，虽然login name相同，但UID／GID并不相等。Ludwig Nussel提了个补丁，引入了uid=/gid=的挂载选项，这个想法不是什么新主意了，大家对这个想法本身也没有太大意见，但仍然离接受补丁还有些距离：一个是实现上问题，现在实现中的重复代码令人不大愉快，也有人觉得由用户空间解决这个问题更好，有人还认为这可能带来安全隐患，路还远。
+
+==Preparing for nonvolatile RAM==
+　　http://lwn.net/Articles/498283/
+
+　　Matthew Wilcox指出“非挥发内存（NVM）技术”正在走向实用，它所承诺的带宽和延迟都与目前的DRAM接近，但价格却更低。因此他建议内核开发者要准备好面对这个新东东。对于如何使用这个新的“存储”，还没有达成一致，目前有两种意见：
+*使用文件系统接口。即设计一种新的文件系统，这种方法允许将指定位置的NVM与一个名称关联，然后将它映射内核的地址空间里。但问题在于，目前块子系统并不是为这种“高速存储”设计，Matthew Wilcox希望文件系统可以迁移到新的API上。
+*使用内存管理接口。James Bottomley提出可以引入GFP_NONVOLATILE标志，然后复用kmalloc()之类的接口。但这个方法的问题在于无法指定要分配的“内存“位置，但在实际使用中往往有这种需求。James Bottomley响应道可以引入类似于SYSV IPC的方式。
+
+　　那么，我们在什么场景下需要NVM呢？其中典型场景有page cache，文件系统的journals，bcache等，一副秀色可餐的样子。
+
+=其他有趣链接=
+*http://www.h-online.com/open/features/Control-Centre-The-systemd-Linux-init-system-1565543.html
+*http://www.linuxplanet.com/opinions/red-hat-delivers-rhel-6.3-beta.html
+*LLVM on FreeBSD http://lists.freebsd.org/pipermail/freebsd-stable/2012-May/067486.html
+*Transactional Memory Everywhere: Hardware Transactional Lock Elision http://paulmck.livejournal.com/32267.html
+*LLVM release 3.1 http://llvm.org/releases/3.1/docs/ReleaseNotes.html
+*F17 For ARM http://fedoraproject.org/wiki/Architectures/ARM/Fedora_17_Beta
+*The CoDel queue management algorithm http://lwn.net/Articles/496509/
+*离奇“undefined reference”错误分析与解决方案 http://www.lingcc.com/2012/05/31/12093/
+*The design of LLVM http://www.drdobbs.com/architecture-and-design/240001128

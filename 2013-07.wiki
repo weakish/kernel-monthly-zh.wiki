@@ -1,0 +1,69 @@
+=Redhat=
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.14.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.6.2.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-358.14.1 changelog|详细变更列表]]====
+
+==RHEL5==
+*版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.12.1.el5.src.rpm
+===无变更===
+
+=Upstream=
+3.11-rc2发布
+==文章来源==
+*LWN
+**The 3.11 merge window opens https://lwn.net/Articles/557314/
+**3.11 merge window part 2 https://lwn.net/Articles/558126/
+**The 3.11 merge window closes https://lwn.net/Articles/558940/
+*其它
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwODk
+**http://www.phoronix.com/scan.php?page=news_item&px=MTQwMTU
+**http://www.linuxjournal.com/content/linux-kernel-news-june-2013
+**http://www.zdnet.com/linux-3-11-linux-for-workgroups-7000018091/
+*H-online是《内核月报》关于upstream信息的重要来源，但最近它关闭了，悲剧。
+
+=文章摘要=
+==Ethernet polling and patch-pulling latency==
+*https://lwn.net/Articles/558305/
+
+Dave Miller在3.11的pull request里面加入了"Ethernet polling"功能，我们以前提过这个：[[内核月报2013-05#Low-latency_ethernet_device_polling | 《内核月报2013-05》]]，但Linus不太买帐，于是，大炮又开火了，但还有然后：
+
+自上次我们介绍之后，补丁又做了一些修改，包括增加了一个socket option：SO_LL以支持对单个连接设置轮循的行为，之前是一个系统级的全局配置；另外，也增加了一个针对poll()系统调用的POLL_LL标志，以解决poll()中的类似问题。还增加了两个sysctl配置：low_latency_read是read()操作的轮循时间，low_latency_poll是poll()/select()操作中的轮循时间，任何一个设置为０则代表关闭对应的轮循操作。
+
+讨论了几轮后，Linus还是认为对这个补丁需要些修改，比如说，下面的代码片断就很令他反感：
+<pre>
+    if (ll_flag && can_ll && can_poll_ll(ll_start, ll_time))
+</pre>
+而且，他也很不喜欢low-latency这个名字，虽然听上去不错，但容易让人产生误会，换成“busy loop”会更直观，这样开发者可以更清楚地知道使用这个功能的副作用，毕竟我们不是“做市场”的。因此，他建议把POLL_LL换成POLL_BUSY_LOOP。Linus也不太同意现在对poll功能的修改，他提出了一些建议。特别地，希望这个补丁能够保证在当前任务的need_resched标志已经置位的情况下，轮循操作应该立即停止（这代表当前处理器上有更高优先级的任务需要运行）。Linus并不是说这个补丁违反了规则，只是他review了代码之后没有找到足够的证据表明这个补丁遵守了这条规则。最后，Linus还总结了一下：”I really don't want to merge it as-is. I think it was badly done, I think it was badly documented, and I think somebody over-sold the feature by emphasizing the upsides and not the problems."，这下补丁作者Eliezer Tamir压力山大了，但最后还是按时交上了新作业，并顺利合并到了3.11中。
+
+就这个补丁而言，最后一轮的Review虽然有些惊险，但无疑是提高了实现质量。Linus大神有时口无遮拦，但讨论技术细节还是相当有范儿的，除了强悍的“WTF”，也有中肯的建议，还能承认失误。
+
+==Is the global system idle?==
+*https://lwn.net/Articles/558284/
+
+我们在[[内核月报2013-05#.28Nearly.29_full_tickless_operation_in_3.10|《内核月报2013-05》]]介绍过Full tickless，文中提到过当时的实现的缺憾之一就是还不能让负责timekeeping的处理器进入tickless状态。
+
+我们需要一个机制判断系统是否已经进入到“全局空闲状态”了。一个简单方案是设置一个全局计数器，只要有处理器进入空闲状态就会加１，反之减１。这个方法的问题在一个大型系统上可能会造成严重的缓存竞争——对于很多负载来说，进入和离开空闲状态是很常见的操作，所以，系统内的缓存行“反弹”会非常频繁。另一种方法是为每个CPU设置一个标志位，当某个处理器进入空闲状态时就扫描其它处理器的空闲标志位，这个方法的问题是timekeeping的空闲切换可能非常频繁，例如每个tick一次，这在大型多处理器系统上也是不可接受的。
+
+这时大牛Paul又来冒泡了，“这个，俺的RCU子系统能做啊，小case!"。Paul吸收了以上两种方法的长处：他也使用了一个全局变量full_sysidle_state标明整个系统是否进入空闲状态，这对状态判断来说是个好消息，灰常简单啊。这个变量也是通过扫描若干处理器才更新变量的，但实际的扫描过程并不是在调度器或者timekeeping代码中完成的，而是放在了RCU子系统中。表面看上去有些匪夷所思，但细想想，这个方法真真是冰雪聪明——其实，RCU已经在监视CPU的运行状态了，即利用所谓的“平静周期（grace period）”寻找时机回收在RCU保护下的不再使用的数据结构。在这个基础上再添加检查所有处理器是否都在空闲状态的代码只是举手之劳。为了避免反复更新全局变量造成的CPU缓存行“反弹”，Paul还做了一个小权衡：他会记录最后一个处理器进入空闲状态的时间，然后再等上一小段时间后再进入“全局空闲状态”。在小型系统（处理器<=8）中，这个延迟为０，在大型系统中，这个延迟随着处理器数量线性增长，看上去这个延迟在大型系统中是必须付出的“爱的代价”。
+
+作为最后结果：这种方法同时在两个方面都赢得了掌声：降低了检测全局状态的代价，也避免添加了很多复杂代码。
+
+=其他有趣材料=
+*PCBSD is the future of computing – Interview with Kris Moore the Founder of PCBSD  http://petescan321.tumblr.com/post/54641235053/pcbsd-is-the-future-of-computing-interview-with
+*Transaction Memory Everywhere: Forward-Progress Guarantees http://paulmck.livejournal.com/35549.html
+*Microsoft's Windows NT turns 20 http://www.zdnet.com/microsofts-windows-nt-turns-20-7000018597/
+*15 years of Wireshark: Towards the Internet of Things http://www.h-online.com/open/news/item/15-years-of-Wireshark-Towards-the-Internet-of-Things-1910514.html
+*GCC 4.9, Clang 3.4 Will Have Better C++14 Support http://www.phoronix.com/scan.php?page=news_item&px=MTQxOTc
+*Xen 4.3 is released http://article.gmane.org/gmane.comp.emulators.xen.announce/122
+*What's new in HTTP2 https://lwn.net/Articles/558302/

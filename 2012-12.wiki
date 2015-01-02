@@ -1,0 +1,166 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.24.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.20.1.el5.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.18-308.24.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.19.1.el6.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.14.1.el6.src.rpm
+===变更===
+====无重要变更====
+====[[kernel-2.6.32-279.19.1 changelog|详细变更列表]]====
+
+=Upstream=
+3.7发布
+==文件系统与存储==
+#btrfs
+##以前的fsync()包括２步：(1)、丢弃inode对应log tree中的所有事务数据；(2)、将inode中的所有事务数据复制到log tree中。这么做的缺点是，尤其在虚拟机环境严重碎片化的条件下，一个微小的修改就可能引起“全量”操作。Josef Bacik通过对事务排序进而实现增量操作避免了这一问题。使用fio测试表明，fsync()的随机写SATA盘性能可以提高2倍（ 82KB/s  vs 140KB/s ），在某型号FusionIO设备上甚至提高6倍(431KB/s vs 2532KB/s)之多。
+##在以上补丁的基础上，Liu Bo进一步优化了需要合并大量extent的场景，避免反复将checksum刷新到log tree中。使用dd顺序写测试，在SATA盘上提高性能11%，在RAMDISK上更是达到了提高613%。
+##在功能上，btrfs也支持释放存储空间了，这在虚拟化环境下非常有用。另外，btrfs的针对单个文件的硬连接数量限制也从20个上升到65535个了。
+#ext4及其他文件系统
+##ext4可以在大于16TB上的存储卷修改文件系统容量了。
+##CIFS支持Windows Vista/7中的SMB 2.x，但仍然处于实验状态。
+##NFS 4.1不再作为“试验性”功能，这意味着NFS 4.1进入稳定可用阶段。NFS 4.1的一个重要功能是pNFS(parallel NFS)。
+#存储系统
+##对于ATA设备，可以用sysfs文件cache_type (例如/sys/devices/pci0000:00/0000:00:1f.2/ata1/host0/target0:0:1/0:0:1:0/scsi_disk/0:0:1:0/cache_type) 切换设备的cache行为：write-through 或者 write-back 。
+##Libata子系统支持AHCI 1.3.1 Technical Proposal的"Aggressive SATA device sleep"节能机制。
+##块层提供新命令"WRITE SAME"，可以一次将指定数据块写到指定的多个IO块中。这个功能可以简化例如初始化RAID、或者覆写整个存储设备等操作。
+
+==网络==
+#合并IPv6 NAT功能。我们以前提到过为什么要有这个功能——除了节约IP地址的作用之外，也是隐藏网络拓扑的一种手段。另外，也可以提高多接口拓扑下的可靠性。
+#合并服务器侧的TCP fast open，我们知道，客户端的TFO已经在内核3.6里了，详见[[内核月报2012-08#TCP Fast Open: expediting web services|内核月报2012-08]]
+#合并Virtual eXtensible Local Area Networking (VXLAN)支持，这是IETF的一个隧道协议草案，VLAN可以超过4096的限制。
+#Packet BPF filter 支持 MOD and XOR
+#loopback上的MTU默认值修改为64K
+#使用per-task（之前是per-socket）page fragment allocator（在sendmsg()/write()/sendto()等系统调用中使用），多数闲置套接字都可以从中获益。另外，最大分配大小也增长到了32K，这些修改可以减少驱动程序要处理的碎片、减少分配器的次数、减少空间浪费。
+
+==基础架构==
+#支持内核模块的签名，这个功能之前在某些企业级发行版已经存在一段时间了。
+#IMA(Integrity Measurement Architecture)上引入新功能integrity appraisal extension。使用这个扩展，我们可以在加载可执行文件时检验它的完整性。
+#内核可以直接从文件加载firmware了，而不需要udev作为中介。
+#完善namespace功能中的user/group ID隔离，但这个机制在有些复杂文件系统（CIFS、NFS、OCFS2、XFS）还不能正常工作。在下个版本中会解决这个问题。
+#默认配置下，Workqueues不再是可重入的了——即，在多处理器系统内不会同时执行同一段代码了。
+#EPOLL_CTL_DISABLE支持，解释这个颇费口舌，详见[[内核月报2012-10#EPOLL_CTL_DISABLE_and_API_design|内核月报2012-10]]
+
+==CPU与平台支持==
+#ARM 64位架构支持。
+#ARM多平台支持，即可以在多个ARM平台上使用相同的kernel image。
+#在Xen 4.3开发分支上，Linux可以使用ARM平台的虚拟化加速功能运行虚拟机了。
+#新的引导参数virtio_blk.use_bio=1，允许虚拟机的IO路径跳过I/O调度器，从而简化I/O路径，无论是随机还是顺序读写，都有16%-20%的提升（包括IOPS和延迟指标）。
+#支持SMAP (supervisor mode access prevention)，见[[内核月报2012-09#Supervisor_mode_access_prevention|内核月报2012-09]]
+#perf更新
+##perf-kvm，可用于分析KVM guest的VM exit事件
+##perf-kprobe，支持使用ftrace point而不使用breakpoint，从而降低的运行代价。
+##perf-trace，可以跟踪系统调用之外的其他内核函数了。
+
+==主要材料来源==
+*Kernelnewbies.org
+#http://kernelnewbies.org/Linux_3.7
+*LWN
+#https://lwn.net/Articles/518275/
+#https://lwn.net/Articles/518711/
+#https://lwn.net/Articles/519883/
+*H-online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-1-Filesystems-storage-1750000.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-2-Networking-1752099.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-3-Infrastructure-1755953.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-4-Drivers-1757358.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-7-Part-5-CPU-and-platform-code-1758293.html
+
+=文章摘要=
+
+==Stepping closer to practical containers: "syslog" namespaces==
+*https://lwn.net/Articles/527342/
+
+　　namespace是Linux提供的一种容器功能，类似于Solaris zone/FreeBSD jail，即在同一个内核支持运行多份“用户级”操作系统，比如说可以一台机器上运行多份RHEL6，甚至同时运行RHEL6和Debian等。我们知道namespace的核心功能就是资源隔离，目前能够隔离的资源有PID, filesystem, IPC, networking, UTS等等。下面借用虚拟化中的术语表示"root namespace"和"non-root namespace"，即host和guest，虽然它们并不完全相同；此外，namespace缩写为ns
+
+　　但目前为止，内核日志仍然是无法分解的——要么host的内核日志会泄漏给guest；要么host会把guest内核日志“窃取”掉。两年前左右，Jean-Marc报告了这个问题，Serge Hallyn提出过一个方案“namespace化printk()”，因为一些明显的技术困难，例如有些条件下无法得到对应的user ns，最后没有得到多数开发者的响应夭折了。
+
+　　最近Serge又重新提了一个“概念证明原型”——使用新的syslog()参数创建一个新的klog ns，然后的dmesg (-c)等操作都发生在这个新建的klog ns之下。但默认的printk()和控制台（console）的目标仍然是初始的syslog_ns。对于之前无法解决的问题，例如网络软中断上下文中难以得到对应user ns的问题，现在是通过net ns之间的user ns的引用间接解决的。user ns的维护者Eric Biederman大体上认同Serge的方法，但对klog ns与user ns中的递归引用颇有微词，他认为两者的耦合关系，要么更紧一些，要么更松一些。此外，Rui Xiang 和 Libo Chen 也发出一个功能类似的补丁，但这个补丁使用了ns_proxy机制，而不是把user ns和klog ns硬链接到一起，此外他们的补丁也能更好的处理控制台（console）。所幸这次没有发生开发者之间的争执，谈谈更健康？
+
+　　klog ns，虽然还有不少细节需要仔细斟酌，但大方向上已经没有困难了。有理由认为3.9或是稍后的版本就可能合并这个功能了。
+
+==User namespaces progress==
+*https://lwn.net/Articles/528078/
+
+　　Eric Biederman的user namespace最近有所进展，看起来已经接近完成了。user namespace的目的是允许每个ns内有自己的user/group ID映射，这意味着一个used id在ns内外可能有不同的权限（privileges）。其中一个重要应用就是允许一个普通用户成为ns中的根用户。
+
+　　要实现这种功能，user namespace实际赋予了每个user/group ID两个值，一个在某ns之内，另一个在其之外。这是通过在host上为每个ns维护一个user/group ID映射表完成的。这个映射表可以通过读写/proc/PID/uid_map获取和设置，其中PID是某ns内的一个进程ID。例如，host上的user ID 1000可以映射到ns内的user ID 0（相同的映射对于set-user-id也是有效的）。如果host上没有提供这种映射，user ID就使用/proc/sys/kernel/overflowuid中的值设置user ID。更妙的是，上面所说的user/group ID的映射是可以嵌套的。
+
+　　Eric发出了一串补丁希望进入3.8合并窗口，其中最重要的部分就是实现了user namespace infrastructure，其中一个值得注意的功能是允许非特权用户创建新的user ns，因为在新ns中的root user没有增加额外的权限，所以这一操作是安全的。这实际上也意味着普通用户也可以创建其他namespace，例如network ns, PID ns等等。其他一些变化包括：扩展unshare(), setns()系统调用等。
+
+　　最后，这个补丁集的另一个可圈可点之处是新增加了一个procfs目录：/proc/PID/ns。对应进程所参与的namespace，在这个目录下都有一个文件，例如，uts, ipc, mnt, net等。这个设计可以实现一系列功能：比如，如果要加入某个ns，就可以先打开对应文件，然后以打开的fd调用setns()系统调用；再比如，如果我们把这个文件以bind选项mount到其他位置，即使对应的进程退出了，这个ns也可以仍然继续使用。
+
+　　总得来说，这套补丁完成度很好，很可能会成功进入3.8合并窗口。
+
+==Optimizing stable pages==
+*https://lwn.net/Articles/528031/
+
+　　我们以前介绍过stable pages，这个功能目前已经合并到内核中了，它的意图是防止正在写入设备的内存页面被用户进程修改，多数条件下这种修改并不会导致什么问题。但如果硬件、驱动程序，文件系统任一组件提供校验和或压缩功能的话，中途修改数据就可能造成问题了。今年早些时候有用户报告说使用stable pages之后（[[内核月报2012-03#The_trouble_with_stable_pages|内核月报2012-03]]），观察到了非常大的延迟。
+
+　　因为这个功能会使stable pages的写回操作变成同步等待性质，所以这个延迟其实可以预期的。但也因为这个原因，部分用户，像Google和Taobao，在内部所使用的内核上已经关掉了这个功能。Darrick提出了一些补丁解决这个问题，想法非常简单，引进一个新的标志BDI_CAP_STABLE_WRITES，如果底层设备需要使用stable pages，就置上这个标志。因为像MD、文件系统这样的软件组件也可能有stable pages需求，所以它们也可以置这个位为１。
+
+　　主要的讨论点在于这个标志是否被管理员打开或者关闭。开始时，在Darrick的补丁里，管理员是可以自由关闭打开这个标志的，但经过一些讨论，大家基本认同，这个功能意义不大——难以保证stable pages的语义，也增大了相关内核组件的实现难度。对于ext3的data=ordered功能如何与这个功能配合，也有一些讨论，最后的结论是不要让ext3强制报错，由之下的存储层（例如MD）再适时决定是否启用stable pages。
+
+　　这个功能在3.8内核中合并希望不大，有望于3.9上船。
+
+==Removing uninitialized_var()==
+*https://lwn.net/Articles/529954/
+
+　　其实也不只内核源码里了，时不时就会遇到GCC报告说“未初始化的变量”，但当我们人肉检查代码后，有时就会发现是GCC的误报。最直觉的做法是直接加上个初始化赋值语句应付一下GCC。但考虑到增加赋值语句会增大代码体积和执行时间，之前的内核里不是这么干的。内核们黑客定义了一个宏：
+
+<pre>
+   /* <linux/compiler-gcc.h> */
+    #define uninitialized_var(x) x = x
+</pre>
+
+　　然后在定义变量时，这么使用：
+
+<pre>
+    size_t uninitialized_var(len);
+</pre>
+
+　　但经过最近一些bug风波之后，内核决定还是使用赋值的方法，原因是
+#如果使用了这个宏，GCC认为这个宏已经是被引用了的。即使它真的是unused，GCC也不会显示警告信息了。
+#在有些时候，GCC并没有出错，例如3.7合并窗口中的一个通过调用uninitialized_var()修复问题的补丁就导致了内核的崩溃。
+
+　　取之代之的方法是显式地使用赋值语句，如果是为了应付GCC的“无良”警告，就加个注释：/* GCC */
+
+==Virtualization and the perf ABI==
+*https://lwn.net/Articles/529461/
+
+　　在x86架构上，Precise Events Based Sampling (PEBS) 机制可以用于收集精确事件，例如CPU cycles，但不幸地是PEBS与硬件虚拟化并不能很好的协同工作，因此，在Linux下使用我们不能使用PEBS机制收集guest系统的性能信息。但最近，David Ahern报告了说在host系统上使用perf记录某些事件时，会导致所有KVM虚拟机崩溃，例如：
+<pre>
+     perf record -e cycles:p -ag -- sleep 10
+</pre>
+　　如果使用":p" (precise) 属性，即会出现虚拟机崩溃的现象，这个属性的功能是要求内核记录cycles事件的精确数据，这个属性可以重复使用，以要求内核收集更高精度的性能数据。这个bug的原因是Peter Zijlstra在perf_event.c中增加了一个限制，即上述的，如果没有禁用guest数据采集就不会启用PEBS。用户可以使用":H"属性关掉guest数据采集。于是，Ahern于是修改了一下perf，在使用PEBS时自动加上了这个标志。但接下来的事情就是以Torvalds大神为代表的若干用户跳出来问，为毛这么用perf不能工作了？爷以前就是这么用的啊～
+<pre>
+       perf record -e cycles:pp
+</pre>
+　　问题就在于旧版有不少用户更新了内核但还没更新对应版本的perf，于是Ahern的自动增加标志逻辑并没有生效，从而导致perf执行失败。接下来的就是一些关于保持ABI稳定的讨论了，Torvalds再次重申NEVER BREAK WORKED CASE的重要性。而正确的解决方案就是引入默认为０的include_guest标志。这样旧版本的perf不知道它的存在，也就自然关掉它了，如果希望打开这个功能，就使用“:G”属性好了。
+
+=其他有趣链接=
+*技术
+#Life of an instruction in LLVM  http://blog.llvm.org/2012/11/life-of-instruction-in-llvm.html
+#Kbuild: the Linux Kernel Build System，留意一下Page 2，那里面包括一些内核文档里所没有的信息。 http://www.linuxjournal.com/content/kbuild-linux-kernel-build-system
+#XFS File-System Gets Fixed Up In Linux 3.8 Kernel http://www.phoronix.com/scan.php?page=news_item&px=MTI0OTE
+#There's A New Linux CPU Scheduler Based Upon BFS http://www.phoronix.com/scan.php?page=news_item&px=MTI1MzY
+*新闻
+#30 Linux Kernel Developers in 30 Weeks http://www.linux.com/news/special-feature/linux-developers
+#LLVM 3.2 released http://llvm.org/releases/3.2/docs/ReleaseNotes.html
+#LLVM/Clang vs. GCC On The ARM Cortex-A15 Preview http://www.phoronix.com/scan.php?page=article&item=llvm_gcc_a15&num=1
+#RHEL 6.4 beta https://access.redhat.com/knowledge/docs/en-US/Red_Hat_Enterprise_Linux/6-Beta/html/6.4_Release_Notes/index.html
+#The 3.8 Kernel Is An Amazing Gift To Linux Users http://www.phoronix.com/scan.php?page=news_item&px=MTI1MzQ

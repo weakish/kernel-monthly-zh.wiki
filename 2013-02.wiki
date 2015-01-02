@@ -1,0 +1,255 @@
+=Redhat=
+
+我们给出Redhat内核变更列表时，将"变更"分为几类：
+*CVE(Common Vulnerabilities & Exposures) Fixes。CVE的作用可以类比于“安全漏洞字典”，它为广泛认同的信息安全漏洞或者已经暴露出来的弱点给出一个公共的名称。这类变更包括众所周知的信息安全漏洞的修复。
+*Bug Fixes。除CVE Fixes之外的所有错误修正，包括功能修正、崩溃修复等等。注意，这类变更中也可能包括安全漏洞的修复。
+*New Features。包括特别值得注意的新功能、或者从社区内核上反向移植的重要功能。
+*Minor Updates。包括其他一些小规模变更，或者对于用户空间来说没有或者只有很少功能性变化。
+每条说明之后的：
+# [XXXXXX]，代表Redhat bugzilla中的bug ID，详细信息可以访问：https://bugzilla.redhat.com/
+# {CVE-XXXX-YYYY} 代表一个CVE条目编号，详细信息可以访问：http://www.cve.mitre.org/
+
+==RHEL5==
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-348.1.1.el5.src.rpm
+*旧版本：http://ftp.redhat.com/redhat/linux/enterprise/5Server/en/os/SRPMS/kernel-2.6.18-308.24.1.el5.src.rpm
+===变更===
+====重要变更====
+划入“重要变更”有些勉强，但这两个新功能比较有意思：
+#反向移植增加TCP_USER_TIMEOUT socket option，用户进程可以控制TCP的超时上限了。
+#在x86_64增加了基本的syscall traceing支持
+
+====[[kernel-2.6.18-348.1.1 changelog|详细变更列表]]====
+
+== RHEL6 ==
+RHEL6.4发布
+*新版本：http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-358.el6.src.rpm
+*旧版本：
+**http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.22.1.el6.src.rpm
+**http://ftp.redhat.com/redhat/linux/enterprise/6Server/en/os/SRPMS/kernel-2.6.32-279.19.1.el6.src.rpm
+===变更===
+====重要变更====
+#存储与文件系统
+##反向移植3.5内核中的btrfs
+##支持ext4的"punch hole"功能，见董昊同学的blog[http://donghao.org/2011/07/ext4aoaupunch-hole.html]。
+##device mapper: 支持thin-provisioning 和 scalable snapshot capabilities.
+#网络子系统
+##引入Open vSwitch的内核支持
+##增加TCP_USER_TIMEOUT socket option
+##支持QFQ queuing discipline
+##IPVS (IP Virtual Server)的IPv6支持
+#perf改进
+##添加 Kprobe 事件支持。
+##新的 perf 事件命令行语法引擎，它可允许在事件组定义中使用大括号（{ 和 }），例如：{cycles,cache-misses}。
+##支持源码行/次数排序
+##支持检测循环和跳转指令
+##正确读取PLT符号。
+##忽略符号intel_idle()
+##增加基于kprobe的event tracer
+##增加以下硬件支持：
+###generic Intel uncore PMU
+###generic NODE cache events
+###PCI uncore PMU device
+###Intel Nehalem and Sandy Bridge-EP uncore PMU
+###Intel Nehalem and Sandy Bridge uncore PMU
+###Intel Nehalem-EX uncore PMU
+#虚拟化
+##Hyper-V气球驱动
+##KVM的最小Hyper-V支持
+##KVM的上x86 TSC deadline调度
+##macvtap/vhost的zero-copy功能可以支持KVM内10 GB Ethernet NIC的线速性能。
+
+以上这些变化很多在RHEL6.4的文档中有所介绍：
+#https://access.redhat.com/knowledge/docs/zh-CN/Red_Hat_Enterprise_Linux/6/html/6.4_Release_Notes/
+#https://access.redhat.com/knowledge/docs/en-US/Red_Hat_Enterprise_Linux/6/html/6.4_Technical_Notes/index.html
+
+====[[kernel-2.6.32-358 changelog|详细变更列表]]====
+
+=Upstream=
+==文件系统与存储==
+*支持F2FS(Flash-Friendly File System)。这是由三星开发者主导开发的面向flash存储设备（例如USB闪存、手机/相机内存卡）的文件系统，可同时用于桌面和服务器系统。F2FS是一种日志结构文件系统（Log-structured File System，LFS，见[http://en.wikipedia.org/wiki/Log-structured_file_system]），它从存储设备开始处顺序使用存储空间，写满之后再折回来从头开始尝试利用可以回收的空间。类似的机制也被用于Flash存储转换层（Flash Translation Layer，FTL），FTL的功能是让Flash存储都能按统一的方式访问，并且可以让SSD可以像磁盘一样寻址（LBA呗），对于FTL，可以参考一下这个PDF：[[File:FTL_INTEL.pdf|FTL_INTEL.pdf]]。与Btrfs相似，F2FS也使用了Copy-on-Write方法，它顺序填充存储设备，由于没有覆盖旧数据，自然地保证了数据的安全性，从而也不再需要类似于ext4中的journal功能。不像Ext4和btrfs，F2FS并不试图防止出现数据碎片，很少的访问次数意味着碎片在Flash存储设备上并不是一个问题。在与FTL协作上，F2FS的这些设计应该会让它比Ext4或者其他LFS更具优势。同时，F2FS也试图通过许多灵巧的设计规避掉LFS上目前已知的一些困难。F2FS的进一步信息，可以参考内核源码中的文档和LWN的文章[http://lwn.net/Articles/518988/]。
+*Btrfs与Ext4。支持replace功能——可以在驱动器之间更快地更安全地传输数据。例如，可以在替换磁盘之前使用这个功能。其他变化包括降低O_DIRECT写数据或者fsync()时的延迟和CPU负担，以及在CPU更好的分配负载。Ext4集成了Inline data，详见[[内核月报2011-12#Improving_ext4:_bigalloc.2C_inline_data.2C_and_metadata_checksums|内核月报2011-12]]，支持可以在稀疏文件中快速定位空白区域的lseek选项：SEEK_DATA 和 SEEK_HOLE，它们可用于备份工具。Tmpfs也支持了这些lseek选项。
+*XFS与NFS。XFS引入检测元数据损坏的功能；NFS允许服务器和客户端协商cache大小。
+*存储。RAID6库使用Advanced Vector Extension 2 (AVX2) 优化某些计算。在传统的MBR分区的存储设备上，可以使用类似于这样的内核参数 "root=PARTUUID=0002dd75-01" 指定根分区，这时内核会试图寻找32 bit UUID等于0002:dd75(通常称为"NT disk signature")的设备，挂载其中第一个分区作为根分区。DRBD跳跃至8.4.2。
+
+==基础架构==
+*资源控制。
+**集成user namespace。一个有趣的功能是在保证安全的前提下，允许用户以root运行程序，可以参考[[内核月报2013-01#Namespaces_in_operation|内核月报2013-01]]和[[内核月报2012-12#User_namespaces_progress|内核月报2012-12]]
+**集成memcg的kmem扩展，这可以用于控制内核内存的使用量，一个用例就是防止container内的fork炸弹破坏。可以参考[[内核月报2012-09#Improving_kernel-memory_accounting_for_memory_cgroups|内核月报2012-09]]。
+**集成balancenuma。火药味十足的讨论，算是告一段落，简单说是这套补丁的目标是把机器的NUMA内存使用情况和CPU调度结合考虑，从而优化性能。目前只是集成了实现这些功能的基础架构部分，更多的策略性功能有望出现于下个版本的内核里。在内核月报里我们已经跟踪这个讨论一段时间了，不再重复，可以从[[内核月报2012-11]]中的相关文章开始逐步探根溯源。
+**CPU调度。集成上次我们在[[内核月报2013-01#Per-entity_load_tracking|内核月报2013-01]]介绍的per-entity loads tracking，在负载均衡和节能减排上有一定帮助。
+*其他。
+**QFQ+，增强QFQ改进性能和公平性，见这个论文[[http://algo.ing.unimo.it/people/paolo/agg-sched/agg-sched.pdf]]。
+**BPF支持过滤VLAN Tag。
+**Tun/Tap，virtio_net支持多队列。
+**去掉i386处理器支持。
+**x86架构上，支持对CPU0的热插拔。
+**集成Hyper-V的气球驱动。
+**支持huge zero page，详见[[内核月报2012-09#Adding_a_huge_zero_page|内核月报2012-09]]
+**完善ARM64/AArch64：支持KVM了！
+
+==材料来源==
+*Kernelnewbies.org
+#http://kernelnewbies.org/Linux_3.8
+*LWN
+#https://lwn.net/Articles/528893/
+#https://lwn.net/Articles/529313/
+*H-online
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-8-Part-1-Filesystems-and-storage-1788524.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-8-Part-2-Infrastructure-1801242.html
+#http://www.h-online.com/open/features/Kernel-Log-Coming-in-3-8-Part-3-Drivers-1802696.html
+*Phoronix.com
+#http://www.phoronix.com/scan.php?page=news_item&px=MTI2MDg
+
+=文章摘要=
+==Asynchronous block loop I/O==
+*https://lwn.net/Articles/535034/
+
+目前loopback块设备驱动的工作方式非常简单，同步地完成每个以bio结构表示的I/O请求。虽然每个CPU上都有一个这样工作的线程，但每个线程都是这样逐个处理I/O请求，如果遇到时间代价昂贵的读操作，它之后的所有操作都会被延迟掉，这也使得底层无法做进一步优化。这个行为在块设备驱动里其实是十足的另类。2009年Zach Brown曾经发出过一个补丁改变这种现状，但因为时间原因这项工作被搁置了下来，现在Dave Kleikamp接手将补丁移植到新内核上，并且支持了更多文件系统。
+
+概括讲，这套补丁的目标是试图在loopback驱动上使用内核的异步I/O(AIO)机制。说起来挺简单，但实际的工作量多得有些出乎意料——AIO子系统是为管理用户进程发出的I/O请求而设计，并非针对内核本身生成的操作，这点事儿，就来了个内装30件补丁的套装大礼包。
+
+以前，内核使用以下数据跟踪AIO的执行进度：
+<pre>
+    /* See <linux/fs.h> */
+    struct iov_iter {
+	const struct iovec *iov;
+	unsigned long nr_segs;
+	size_t iov_offset;
+	size_t count;
+    };
+</pre>
+AIO的输入结构iovec使用“用户空间地址”表示数据位置，而块设备驱动的bio结构使用page结构表示的物理地址，明显有一个不匹配的问题。Dave选择的解决方法扩展iov_iter数据结构：首先，把上面的指针成员iov替换成更通用的指针data，data可能指向iovec数组，也可能指向bio；其次，再增加一个函数指针成员，行为依赖于data指向的数据类型。修改了数据结构，相关的代码也自然有一串变动——必须支持可以把bio直接传递给文件系统，所以在file结构里也增加了两个字段：
+<pre>
+    ssize_t (*read_iter) (struct kiocb *, struct iov_iter *, loff_t);
+    ssize_t (*write_iter) (struct kiocb *, struct iov_iter *, loff_t);
+</pre>
+这两个函数的行为除了参数类型不同，完成的工作也与现有的aio_read()和aio_write()完全一样。并且，如果文件系统用这两个新的函数指针成员替换掉aio_read()和aio_write()。此外，补丁套装里面还提供了简化使用这一套新接口的新API。
+
+这套补丁已经通过了几轮review，有望集成于3.9或者3.10版本中，它对用户空间没有API变化，只是loopback设备更快了，帅。
+
+==Rethinking optimization for size==
+*https://lwn.net/Articles/534735/
+
+现代编译器会使用许多方法优化代码生成，但某些优化对于新硬件可能产生令人诧异的结果。我们通常希望编译器将经常执行的代码优化得更快，例如，将某些循环展开成一串顺序执行的代码，从而规避循环本身的代价，但这也导致了更大的代码尺寸。在许多情况下，循环展开的优化效果很好，但并不总是如此。GCC也提供了优化代码尺寸的选项（-Os），这自然会有一些性能代价。在对指令空间大小比较敏感的架构上，-Os选项总体上也可以得到不错的结果。使用这个-Os选项，GCC可能被迫使用一些高代价的指令（尤其是在一些旧处理器上）；GCC也可能会忽略掉likely()/unlikely()所提供的静态分支预测信息，这导致一些冷代码渗透进处理器指令缓存，从而削弱代码小型化的优势，由于上述原因，Linus于2011年默认将-Os优化关掉了。
+
+最近，支付宝的马凌在邮件列表上发出他在intel新处理器上所做得一些性能测试结果：-Os选项可以让netperf结果提高4.8%，volano提高2.7%。原因看起来是因为新的Sandy Bridge处理器里增加了一种可以缓存解码后指令的机构，-Os优化使得这个缓存的命中率更高。这个结果得到了认可，但Valdis Kletnieks认为这种针对特定处理器的优化策略不宜成为默认值，发行版也不会愿意提供多种配置的内核软件包，同时Linus也确认-Os中的分支预测问题仍然存在。Peter Anvin提醒说，GCC开发者也确认了这个问题，他们可以开发一个新的优化开关，但坏消息目前还没有精力顾及于此，!@#$%^。
+
+总得来说，在目前这种情况下，目前默认配置中的-O2优化选项，仍然是一个合理的选择。
+
+==Rationalizing CPU hotplugging==
+*https://lwn.net/Articles/537562/
+
+CPU hotplug功能用于在高可靠性系统中替换掉故障处理器，或者虚拟化环境里调整处理器数量。功能有用自不必说，但目前的实现不太可人儿。从2006年它出现在内核里，在在演化进程中逐步添加了许多功能，但缺少整体上的考虑。完成一次CPU的离线操作确实需要许多步骤，例如：
+
+#必须通知任务调度器，它需要将任务从该CPU中迁移出去，并停止相关的运行队列。
+#该CPU上的Per-CPU内核线程必须停掉。
+#CPU频率调整机制必须忽略该CPU。
+#该CPU上的定时器必须移动到其他CPU上。
+#RCU系统必须忽略该CPU，并确认RCU callbacks能够正确运行。
+#不同的体系架构上，还可能需要做一些独特的清理工作。
+#perf的事件系统也需要得到通知。
+
+这个列表非常长，大约有五、六十项。问题在于这一系列工作目前都是通过notifier机制完成的，执行顺序的随意性带来了一些风险，尤其是可能的加锁问题。操作碎片化非常严重，也没有一个开发者能有一个完整的印象。相同的问题也存在于插入新处理器的情形。
+
+Thomas补丁的目标是要解决这个问题，当然不会要重写每个notifier函数啦~~ 他试图是引入一个线性序列的状态机强制以上这些操作在CPU hotplug时有一个事先界定的顺序，每个状态对应这么一种数据结构：
+
+<pre>
+    struct cpuhp_step {
+	int (*startup)(unsigned int cpu); /* 插入新CPU时调用 */
+	int (*teardown)(unsigned int cpu); /* 拨除CPU时调用 */
+    }
+</pre>
+
+至少，现在执行顺序是清楚的了，在此之后会对这些操作做进一步清理，使操作对称化，减少状态数量，并且对文件系统和驱动提供统一的接口。一旦这项工作完成，CPU hotplug的行为会更具有预测性，更好的模块化。
+
+明显地，这项工作只是万里长征的第一步，进入3.9是无望了，3.10？这是个精细活儿，也许吧。
+
+==The zswap compressed swap cache==
+*https://lwn.net/Articles/537422/
+
+交换，已经日益成为一个巨大的性能陷阱，即使是在快速SSD上，swap与RAM的延迟也有4个数量级的差异，吞吐量有2个数量级的差异。交换空间也变得更加共享化和虚拟化，这进一步增加了I/O延迟和不可预知的负载。Zswap通过减少I/O，有力地减少了Zswap的负面影响。
+
+===Zswap概述===
+
+出现于3.5内核的frontswap提供了使swap后端设备多样化的可能。Zswap就是利用frontswap在swap cache和swap writeback中插了一杠子。Zswap中有两个基本数据结构，第一个是zswap_entry结构，表示Zswap中的一个单独的压缩页；第二个是zswap_tree结构，表示一棵按offset值索引的Zswap entry红黑树。Zswap使用内核cryptographic API提供的压缩模块，这样用户可以在引导时选择压缩算法，也可以利用不同体系架构的加速特性。
+
+Zswap的store操作，发生于回收内存时选择了一个匿名页，马上要交换出去的时候。frontswap会截获这个事件，Zswap把数据压缩到一个per-CPU临时缓冲，之所以需要这个缓冲是因为在压缩完成之前无法知道最终的结果大小。一旦压缩完成，数据就会被复制出去，最后会分配设置好一个新的zswap_entry，并插入到交换设备对应的红黑树上。如果这些过程中的任何一步失败了（很可能是内存分配失败），frontswap都会将页面按以前那样写入交换设备。
+
+Zswap的load操作，发生于出现一个需要读取交换设备数据的页面异常时。页面异常对应的PTE包括对应的交换设备和偏移信息，这些信息也可以让Zswap在红黑树上找到对应的压缩数据。在load之后，这些数据不会被立即删除掉，它们会一直存在到对其执行invalidate操作为止。
+
+Zswap的invalidate操作，发生于一个swap offset中的数据的引用计数变成0时。这时Zswap会从红黑树中删除，对应的内存也会释放掉。
+
+Zswap不会关闭中断，并且只在访问per-CPU临时压缩缓存和解压缩访问mapped zsmalloc内存块时才会关闭内核抢占。
+
+===Zswap writeback===
+
+作为一种cache，Zswap应该保存最近使用的页面。但在frontswap的语义正好相反，为了解决这个冲突，Zswap设计了resumed writeback。简单说，就是在store操作时，Zswap都会在交换设备上为页面预留一个slot，然后Zswap在以下两个条件之一成立时，将page写回swap上预先分配的slot里：
+
+#cache容量超过max_pool_percent配置值
+#zswap无法为压缩池分配新空间
+
+释放一个zswap entry也因为writeback变得更为复杂，因为不只invalidate操作(zswap_frontswap_invalidate page())可能释放它，zswap_writeback_pages()也成为了另一个可能入口，这就是zswap_entry structure结构上引用计数字段的由来。
+
+===Zsmalloc===
+
+介绍Zswap无法跳过Zsmalloc。Zswap的对象通常大于页面大小的八分之一，而slab分配器对于这种“大内存”请求需要使用多个连续的内存页作为一个slab。例如，kmalloc-512 cache 需要2个连续页，kmalloc-2048 则需要8个。如果系统有一定内存压力，这种分配很可能会失败，而Zswap正在工作于这种情形之下。Zsmalloc与slab类似，但不要求连续的物理页。其实我们以前也介绍过Zsmalloc的，在节省内存上，Zsmalloc也对slab更有利，可以参考一下[[内核月报2012-0102#The_zsmalloc_allocator|内核月报2012-02]]。
+
+===性能===
+
+以下使用内核编译场景作为测试用例，结果表明Zswap可以使运行时间最多减少53%，I/O最多减少76%。测试系统配置如下：
+
+*Gentoo running v3.7-rc7
+*Quad-core i5-2500 @ 3.3GHz
+*512MB DDR3 1600MHz (limited with mem=512m on boot)
+*Filesystem and swap on 80GB HDD (about 58MB/s with hdparm -t)
+
+以下是I/O比较结果：
+<pre>
+Baseline	zswap	Change
+N	pswpin	pswpout	majflt	I/O sum	pswpin	pswpout	majflt	I/O sum	%I/O	MB
+8	1	335	291	627	0	0	249	249	-60%	1
+12	3688	14315	5290	23293	123	860	5954	6937	-70%	64
+16	12711	46179	16803	75693	2936	7390	46092	56418	-25%	75
+20	42178	133781	49898	225857	9460	28382	92951	130793	-42%	371
+24	96079	357280	105242	558601	7719	18484	109309	135512	-76%	1653
+</pre>
+
+第一列的N，代表make -j 的参数，即编译内核的并发数。
+最后两列，分别是减少I/O的字节数比例和绝对数字。
+
+因为Zswap的一个副作用是降低了回收内存时的效率——需要分配新页面保存压缩结果，从而可能导致更多的页面扫描回收动作，增加major page faults的数量。为了综合评定Zswap的性能，还需要比较总运行时间：
+
+<pre>
+Runtime (in seconds)
+N	base	zswap	%change
+8	107	107	0%
+12	128	110	-14%
+16	191	179	-6%
+20	371	240	-35%
+24	570	267	-53%
+</pre>
+
+以下是CPU利用率的差异：
+
+<pre>
+%CPU utilization (out of 400% on 4 cpus)
+N	base	zswap	%change
+8	317	319	1%
+12	267	311	16%
+16	179	191	7%
+20	94	143	52%
+24	60	128	113%
+</pre>
+可见，Zswap可以更好的发挥CPU的计算能力。
+
+作者也使用了SPECjbb在x86和Power7上作了其他测试，无论是否使用硬件压缩加速，都有性能提升[https://www.ibm.com/developerworks/mydeveloperworks/blogs/fe313521-2e95-46f2-817d-44a4f27eba32/entry/new_linux_zswap_compression_functionality7?lang=en]。
+
+=其他有趣链接=
+#还在用arp/route命令配置作Linux网络配置么？你太老土了，看看这个吧。http://linuxaria.com/howto/useful-command-of-iproute2?lang=en
+#glibc邮件列表讨论了是否一些Linux-spec的系统调用加入到glibc支持列表中，看上去gettid()终于有希望了，但其他一则仍然无望，syscall(SYS_X)仍然不可或缺。 https://lwn.net/Articles/534682/
+#终于有人把lockdep的功能搬到user-space，lockdep对于帮助内核开发者检测死锁居功甚伟，值得广大码农奔走相告的好消息！ https://lwn.net/Articles/536363/
+#A story of three kernel vulnerabilities http://lwn.net/Articles/538898/
+#GCC 4.8 http://gcc.gnu.org/gcc-4.8/changes.html
+#D-Bus is coming to the Linux Kernel http://www.h-online.com/open/news/item/D-Bus-is-coming-to-the-Linux-Kernel-1801485.html
+#"Intel Packet of Death" not Intel's problem http://www.h-online.com/security/news/item/Intel-Packet-of-Death-not-Intel-s-problem-1801537.html
+#Linux Foundation's Secure Boot bootloader now available http://www.h-online.com/open/news/item/Linux-Foundation-s-Secure-Boot-bootloader-now-available-1801527.html
